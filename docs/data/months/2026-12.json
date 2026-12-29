@@ -1,0 +1,336 @@
+{
+  "date": "2026-12-29",
+  "capturedAt": "2026-12-29T06:43:38.371Z",
+  "futures": {
+    "copyAum": [
+      {
+        "rank": 1,
+        "id": "4794150057005208320",
+        "name": "Btc星辰",
+        "type": "PRIVATE",
+        "amount": 8072587.95375631,
+        "followers": 678
+      },
+      {
+        "rank": 2,
+        "id": "5170016259600335617",
+        "name": "爽翻天",
+        "type": "PUBLIC",
+        "amount": 4824445.40294089,
+        "followers": 1000
+      },
+      {
+        "rank": 3,
+        "id": "5075281354358777856",
+        "name": "熬鹰资本",
+        "type": "PUBLIC",
+        "amount": 4781605.02741711,
+        "followers": 1000
+      },
+      {
+        "rank": 4,
+        "id": "4456447855719904768",
+        "name": "羊汤资本-阿汤哥",
+        "type": "PUBLIC",
+        "amount": 2926930.36392479,
+        "followers": 179
+      },
+      {
+        "rank": 5,
+        "id": "5261429206216458753",
+        "name": "爽翻翻",
+        "type": "PUBLIC",
+        "amount": 2404101.08854064,
+        "followers": 1000
+      },
+      {
+        "rank": 6,
+        "id": "5140488422016171264",
+        "name": "富一次就足够",
+        "type": "SIGNAL",
+        "amount": 2286822.51129344,
+        "followers": 263
+      },
+      {
+        "rank": 7,
+        "id": "5324565621480218113",
+        "name": "超爽",
+        "type": "PUBLIC",
+        "amount": 1685183.09096714,
+        "followers": 874
+      },
+      {
+        "rank": 8,
+        "id": "5008273081378616064",
+        "name": "1000万u之路目前盈利十七万多u",
+        "type": "PUBLIC",
+        "amount": 1464517.67964703,
+        "followers": 999
+      },
+      {
+        "rank": 9,
+        "id": "5289608959515124481",
+        "name": "鎏渊",
+        "type": "PRIVATE",
+        "amount": 1407360.4886429,
+        "followers": 398
+      },
+      {
+        "rank": 10,
+        "id": "5193788577179792640",
+        "name": "一年赚10倍",
+        "type": "PUBLIC",
+        "amount": 1384005.37313311,
+        "followers": 743
+      }
+    ],
+    "aum": [
+      {
+        "rank": 1,
+        "id": "4794150057005208320",
+        "name": "Btc星辰",
+        "type": "PRIVATE",
+        "amount": 8414292.54070892,
+        "followers": 678
+      },
+      {
+        "rank": 2,
+        "id": "5075281354358777856",
+        "name": "熬鹰资本",
+        "type": "PUBLIC",
+        "amount": 6510428.20057338,
+        "followers": 1000
+      },
+      {
+        "rank": 3,
+        "id": "5170016259600335617",
+        "name": "爽翻天",
+        "type": "PUBLIC",
+        "amount": 4841015.54739333,
+        "followers": 1000
+      },
+      {
+        "rank": 4,
+        "id": "4456447855719904768",
+        "name": "羊汤资本-阿汤哥",
+        "type": "PUBLIC",
+        "amount": 2961238.27323861,
+        "followers": 179
+      },
+      {
+        "rank": 5,
+        "id": "5261429206216458753",
+        "name": "爽翻翻",
+        "type": "PUBLIC",
+        "amount": 2408293.59389325,
+        "followers": 1000
+      },
+      {
+        "rank": 6,
+        "id": "5140488422016171264",
+        "name": "富一次就足够",
+        "type": "SIGNAL",
+        "amount": 2372786.67907389,
+        "followers": 263
+      },
+      {
+        "rank": 7,
+        "id": "4532994172262753536",
+        "name": "Sky株式会社",
+        "type": "PUBLIC",
+        "amount": 1775349.67376516,
+        "followers": 526
+      },
+      {
+        "rank": 8,
+        "id": "5324565621480218113",
+        "name": "超爽",
+        "type": "PUBLIC",
+        "amount": 1687010.27030528,
+        "followers": 874
+      },
+      {
+        "rank": 9,
+        "id": "5289608959515124481",
+        "name": "鎏渊",
+        "type": "PRIVATE",
+        "amount": 1565402.44355579,
+        "followers": 398
+      },
+      {
+        "rank": 10,
+        "id": "5008273081378616064",
+        "name": "1000万u之路目前盈利十七万多u",
+        "type": "PUBLIC",
+        "amount": 1525244.26832837,
+        "followers": 999
+      }
+    ]
+  },
+  "spot": {
+    "copyAum": [
+      {
+        "rank": 1,
+        "id": "5258205490523353345",
+        "name": "本末未来",
+        "type": "PRIVATE",
+        "amount": 872725.44929964,
+        "followers": 10
+      },
+      {
+        "rank": 2,
+        "id": "5096638657460212737",
+        "name": "User-f281e",
+        "type": "PRIVATE",
+        "amount": 829226.85215378,
+        "followers": 213
+      },
+      {
+        "rank": 3,
+        "id": "4312908704617732609",
+        "name": "48ClubIan",
+        "type": "PUBLIC",
+        "amount": 628715.43168964,
+        "followers": 523
+      },
+      {
+        "rank": 4,
+        "id": "4090139636900718081",
+        "name": "360易贝",
+        "type": "PUBLIC",
+        "amount": 624823.76546752,
+        "followers": 346
+      },
+      {
+        "rank": 5,
+        "id": "4850607627343928320",
+        "name": "欧文ow",
+        "type": "PRIVATE",
+        "amount": 495515.22108111,
+        "followers": 154
+      },
+      {
+        "rank": 6,
+        "id": "4946710178020084736",
+        "name": "User-fe75f",
+        "type": "PRIVATE",
+        "amount": 285537.42096929,
+        "followers": 8
+      },
+      {
+        "rank": 7,
+        "id": "5321618662616802304",
+        "name": "Aladdin-MoneyBTC",
+        "type": "PRIVATE",
+        "amount": 258395.13104946,
+        "followers": 40
+      },
+      {
+        "rank": 8,
+        "id": "5346968881831970305",
+        "name": "爽翻翻",
+        "type": "PUBLIC",
+        "amount": 226758.52149448,
+        "followers": 139
+      },
+      {
+        "rank": 9,
+        "id": "4110140976191749120",
+        "name": "Crypto Lama",
+        "type": "PUBLIC",
+        "amount": 221437.58678117,
+        "followers": 453
+      },
+      {
+        "rank": 10,
+        "id": "4256260207893640704",
+        "name": "btc吧",
+        "type": "PUBLIC",
+        "amount": 197235.6147348,
+        "followers": 615
+      }
+    ],
+    "aum": [
+      {
+        "rank": 1,
+        "id": "4312908704617732609",
+        "name": "48ClubIan",
+        "type": "PUBLIC",
+        "amount": 1360427.01680779,
+        "followers": 523
+      },
+      {
+        "rank": 2,
+        "id": "4904389786671504128",
+        "name": "颜驰Bit",
+        "type": "PUBLIC",
+        "amount": 1048188.27996506,
+        "followers": 281
+      },
+      {
+        "rank": 3,
+        "id": "5258205490523353345",
+        "name": "本末未来",
+        "type": "PRIVATE",
+        "amount": 986760.34745833,
+        "followers": 10
+      },
+      {
+        "rank": 4,
+        "id": "5096638657460212737",
+        "name": "User-f281e",
+        "type": "PRIVATE",
+        "amount": 942435.55185205,
+        "followers": 213
+      },
+      {
+        "rank": 5,
+        "id": "4090139636900718081",
+        "name": "360易贝",
+        "type": "PUBLIC",
+        "amount": 686730.00345951,
+        "followers": 346
+      },
+      {
+        "rank": 6,
+        "id": "3976744211505177857",
+        "name": "czlovebroccoliandtst",
+        "type": "PUBLIC",
+        "amount": 653623.69725018,
+        "followers": 713
+      },
+      {
+        "rank": 7,
+        "id": "4850607627343928320",
+        "name": "欧文ow",
+        "type": "PRIVATE",
+        "amount": 502638.58869868,
+        "followers": 154
+      },
+      {
+        "rank": 8,
+        "id": "4813659975834404609",
+        "name": "小财神爱现货",
+        "type": "PUBLIC",
+        "amount": 380119.85910051,
+        "followers": 57
+      },
+      {
+        "rank": 9,
+        "id": "4110140976191749120",
+        "name": "Crypto Lama",
+        "type": "PUBLIC",
+        "amount": 370237.97888634,
+        "followers": 453
+      },
+      {
+        "rank": 10,
+        "id": "4457572105734768129",
+        "name": "cross-sectional-relative-strength",
+        "type": "PUBLIC",
+        "amount": 299281.78755,
+        "followers": 101
+      }
+    ]
+  }
+}

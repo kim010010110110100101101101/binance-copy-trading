@@ -1,0 +1,12 @@
+{
+  "name": "binance-copy-trading",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "refresh": "node scripts/refresh.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "preview": "node scripts/serve.mjs"
+  }
+}

@@ -1,0 +1,55 @@
+name: 每日带单榜与 GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # 北京时间 21:17，23:17 仅补缺
+    - cron: '17 13 * * *'
+    - cron: '17 15 * * *'
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: daily-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 获取币安榜单
+        if: github.event_name != 'push' || contains(github.event.head_commit.message, '[refresh-data]')
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$SCHEDULE" = '17 15 * * *' ]; then
+            npm run refresh -- --if-missing
+          else
+            npm run refresh
+          fi
+      - run: npm run build
+      - run: npm test
+      - name: 保存完整快照和月榜
+        run: |
+          git add docs/data
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "data: $(TZ=Asia/Shanghai date +%F) 币安带单榜"
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4
