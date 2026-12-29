@@ -74,7 +74,8 @@ test('近 90 天无可核实开仓时，即使有旧点评、交易笔数或平�
   const trade={positionId:'a',opened:Date.UTC(2026,9,1),closed:now-1,status:'All Closed',
     side:'Long',symbol:'BTCUSDT',avgCost:100,maxOpenInterest:1,closingPnl:1};
   const history=fields=>sampleStats({list:[{...trade,...fields}]},now);
-  const context={snap:{date:'2026-12-29'},note:{period:90,date:'2026-12-28',opening:'可核实',verdict:'先做模拟'}};
+  const context={snap:{date:'2026-12-29'},state:{fit:'balanced'},note:{period:90,date:'2026-12-28',opening:'可核实',
+    fit:{balanced:{verdict:'先做模拟',reason:'模拟验证'},active:{verdict:'可试跟',reason:'按比例'}}}};
   const ui=runInNewContext(readFileSync('docs/assets/insights.js','utf8')+
     '\nreviews={example:note}; ({reviewFor,verdictFor,reviewBlock,styleSummary})',context);
   const row={id:'example',metrics:{orders:{total:100,won:90},mdd:55}};
@@ -90,6 +91,10 @@ test('近 90 天无可核实开仓时，即使有旧点评、交易笔数或平�
   row.positions=history({});
   assert.equal(ui.verdictFor(row),'先做模拟');
   assert.equal(ui.verdictFor({...row,id:'other'}),'待点评');
+  context.state.fit='active';
+  assert.equal(ui.verdictFor(row),'可试跟');
+  assert.equal(ui.reviewFor(row).text,'按比例');
+  assert.equal(ui.verdictFor({...row,positions:null}),'不评价');
   context.snap.date='2026-12-27';
   assert.equal(ui.verdictFor(row),'待点评');
 });
@@ -99,8 +104,39 @@ test('单日风险剔除启动前、缺口及当日未完结的曲线点',()=>{
   const t=Date.UTC(2026,9,1)/1000;
   const series=[[0,900],[1,100],[2,80],[4,0],[5,5],[6.5,-90]].map(([d,v])=>[t+86400*d,v]);
   const snap=new Date((t+86400*6.75)*1000).toISOString();
-  assert.deepEqual({...calc(series,(t+86400)*1000,snap)},{n:2,worst:-10,drops:1});
-  assert.deepEqual({...calc([],0,snap)},{n:0,worst:null,drops:0});
+  assert.deepEqual({...calc(series,(t+86400)*1000,snap)},{n:2,worst:-10,drops:1,highs:0,deepDays:2,longest:1});
+  assert.deepEqual({...calc([],0,snap)},{n:0,worst:null,drops:0,highs:0,deepDays:0,longest:0});
+});
+
+test('净值创新高不重复计算相等的前高，回撤天数和单日跌幅分开统计',()=>{
+  const calc=runInNewContext(readFileSync('docs/assets/insights.js','utf8')+'\ndailyRisk');
+  const t=Date.UTC(2026,9,1)/1000;
+  const series=[0,100,90,80,75,100,101,101,99].map((v,i)=>[t+86400*i,v]);
+  const result=calc(series,t*1000,'2026-10-10T10:00:00Z');
+  assert.equal(result.n,8);
+  assert.equal(result.highs,2);
+  assert.equal(result.deepDays,2);
+  assert.equal(result.longest,3);
+  assert.equal(result.drops,0);
+});
+
+test('切换偏好只改变跟单判断与理由，风险、开仓与马丁依据保持一致',()=>{
+  const notes=JSON.parse(readFileSync('docs/manual/reviews.json','utf8'));
+  const context={snap:{date:'2026-12-29'},state:{fit:'balanced'},notes};
+  const ui=runInNewContext(readFileSync('docs/assets/insights.js','utf8')+
+    '\nreviews=notes; ({reviewFor,verdictFor,followStyles})',context);
+  for (const [id,note] of Object.entries(notes)) {
+    context.snap.date=note.date;
+    const row={id,positions:{byPeriod:{90:{entries:1,n:2}}}};
+    for (const fit of Object.keys(ui.followStyles)) {
+      context.state.fit=fit;
+      const view=ui.reviewFor(row);
+      assert.equal(ui.verdictFor(row),note.fit[fit].verdict);
+      assert.equal(view.text,note.fit[fit].reason);
+      for (const key of ['risk','entry','sizing','opening']) assert.equal(view[key],note[key]);
+      assert.equal(ui.verdictFor({id}),'不评价');
+    }
+  }
 });
 
 test('马丁只取人工标记，私域与未标注项目不自动定性',()=>{
@@ -130,10 +166,13 @@ test('独立点评可在离线页读取，公开平仓分析仅保留汇总',()=
   const read=path=>JSON.parse(readFileSync(path,'utf8'));
   const notes=read('docs/manual/reviews.json');
   for(const [id,note] of Object.entries(notes)) {
-    assert(idOk(id) && note.title.trim() && note.text.trim());
+    assert(idOk(id) && note.title.trim());
     assert.equal(note.period,90);
     for (const key of ['risk','entry','behavior','opening','sizing','copy','watch']) assert(note[key].trim());
-    assert(['不建议跟','暂时观望','先做模拟','有条件考虑'].includes(note.verdict));
+    for (const {verdict,reason} of Object.values(note.fit)) {
+      assert(['不建议跟','先做模拟','可试跟','优先考虑'].includes(verdict));
+      assert(reason.trim());
+    }
     assert(!('martingale' in note));
     assert.equal(new Date(note.date).toISOString().slice(0,10),note.date);
   }

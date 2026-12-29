@@ -1,6 +1,12 @@
 'use strict';
 // This file renders recorded observations only. Manual strategy tags live separately.
 let reviews={};
+const followStyles={steady:'稳健',balanced:'均衡',active:'进取'};
+const followFocus={
+  steady:'优先控制回撤、持仓规模和资金占用。',
+  balanced:'兼顾交易优势、回撤修复和跟单难度。',
+  active:'接受更大波动，侧重建仓和执行效率。'
+};
 async function readReviews() {
   if (local) return window.embeddedReviews || {};
   try {
@@ -16,14 +22,16 @@ function hasOpeningData(row) {
 function reviewFor(row) {
   if (!hasOpeningData(row)) return null;
   const item=reviews[row.id];
-  return item?.period===90 && item.date<=snap.date && item.verdict && item.opening ? item : null;
+  const fit=item?.fit?.[state.fit];
+  if (item?.period!==90 || !(item.date<=snap.date) || !fit?.verdict || !fit.reason || !item.opening) return null;
+  return {...item,verdict:fit.verdict,text:fit.reason};
 }
 function verdictFor(row) {
   if (!hasOpeningData(row)) return '不评价';
   return reviewFor(row)?.verdict || '待点评';
 }
 function verdictClass(note) {
-  return ({'不建议跟':'avoid','暂时观望':'wait','先做模拟':'simulate','有条件考虑':'consider'})[note?.verdict]||'';
+  return ({'不建议跟':'avoid','先做模拟':'wait','可试跟':'trial','优先考虑':'consider'})[note?.verdict]||'';
 }
 // Only the manually maintained list and the user's explicit override can set a strategy tag.
 function strategySummary(row) {
@@ -45,13 +53,23 @@ function dailyRisk(series,start,capturedAt) {
   const first=Math.floor((start||0)/86400000);
   const end=Math.floor(Date.parse(capturedAt)/86400000);
   const changes=[];
+  let peak=-Infinity,highs=0,deepDays=0,streak=0,longest=0;
   for (let i=1;i<series.length;i++) {
     const [t,v]=series[i], [prev,base]=series[i-1];
     const day=Math.floor(t/86400);
-    if (day>=end || day-1<first || Math.floor(prev/86400)!==day-1 || base<=-100) continue;
+    if (day>=end || day-1<first || Math.floor(prev/86400)!==day-1 || base<=-100) {
+      streak=0;
+      continue;
+    }
+    peak=Math.max(peak,base);
+    if (v>peak) highs++;
+    peak=Math.max(peak,v);
+    if (100*(peak-v)/(100+peak)>=10) deepDays++;
+    streak=v<peak?streak+1:0;
+    longest=Math.max(longest,streak);
     changes.push(100*(v-base)/(100+base));
   }
-  return {n:changes.length, worst:changes.length?Math.min(...changes):null,
+  return {n:changes.length, highs,deepDays,longest,worst:changes.length?Math.min(...changes):null,
     drops:changes.filter(n=>n<=-10).length};
 }
 function styleSummary(row) {
@@ -153,13 +171,13 @@ function reviewBlock(row) {
   const label=strategySummary(row);
   if (!note) return `<div class="review"><p class="ins-note">该快照暂无独立风格点评。马丁标记为「${esc(label)}」。下方展示滚动风险数据。</p></div>`;
   const fields=[
-    ['跟单判断',note.verdict,verdictClass(note)],
+    [followStyles[state.fit]+'型判断',note.verdict,verdictClass(note)],
     ['风险风格',note.risk,''],
     ['开仓评价',note.entry,''],
     ['马丁标记',label,'']
   ];
   const sections=[
-    ['风险偏好与交易习惯',note.behavior],
+    ['交易优势与风险',note.behavior],
     ['开仓是否合理',note.opening],
     ['加仓方式与马丁风险',note.sizing],
     ['值不值得跟',note.copy]
@@ -170,8 +188,8 @@ function reviewBlock(row) {
     <h3>${esc(note.title)}</h3><p class="thesis">${esc(note.text)}</p>
     ${sections.map(([heading,body],i)=>`<section class="review-part">
       <h4><span>0${i+1}</span>${heading}</h4><p>${esc(body)}</p></section>`).join('')}
-    <div class="watch"><b>什么情况下值得重新评估</b><p>${esc(note.watch)}</p></div>
-    <p class="review-source">以按比例自动跟单、希望控制回撤且不临时追加保证金为前提。评价基于撰写时的公开资料，马丁标记由人工维护，未标记不代表已排除。</p>
+    <div class="watch"><b>哪些变化会影响判断</b><p>${esc(note.watch)}</p></div>
+    <p class="review-source">跟单判断按所选偏好给出，依据评价日期的公开资料。风险风格和开仓评价对所有偏好一致。马丁标记由人工维护，未标记不代表已排除。</p>
   </section>`;
 }
 function styleData(row) {
@@ -190,6 +208,11 @@ function styleData(row) {
       <div class="ins-numbers">${stats.map(([k,v,color])=>`<div>${k}<b class="${color}">${v}</b></div>`).join('')}</div>
       <p class="ins-note">每日更新。单日指标只统计项目启动后可比较的完整 UTC 日变化。${esc(lag(m))}</p>
     </div>
+    ${risk.n?`<div class="path-stats">
+      <div>净值创新高<b>${risk.highs} / ${risk.n} 天</b></div>
+      <div>回撤至少 10%<b>${risk.deepDays} / ${risk.n} 天</b></div>
+      <div>最长回撤期<b>${risk.longest} 天</b></div>
+    </div>`:''}
     ${drawdownChart(row)}
     <div class="ins-charts"><section><h3>公开仓位与开仓重叠</h3>${samplePanel(row)}</section>
       <section><h3>交易量分布</h3>${mixChart(m)}</section></div>`;
@@ -218,7 +241,8 @@ function stylePage() {
       <b class="${available?verdictClass(note):'unrated'}">${esc(verdictFor(r))}</b>
     </button>`;
   }).join('');
-  return `<div class="ins-layout">
+  return `<div class="fit-caption"><b>${followStyles[state.fit]}型跟单</b> ${followFocus[state.fit]}</div>
+  <div class="ins-layout">
     <section class="panel ins-roster">
       <div class="ins-heading"><h1>带单风格点评</h1><span>90 天跟单判断</span></div>
       <div class="ins-list">${list}</div>

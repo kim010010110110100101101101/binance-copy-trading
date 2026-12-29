@@ -70,6 +70,7 @@ const qs = new URLSearchParams(location.search);
 const opt = (key,values) => values.find(v=>String(v)===qs.get(key)) ?? values[0];
 const state = {
   kind:opt('kind',Object.keys(kinds)),
+  fit:opt('fit',['balanced','steady','active']),
   scale:opt('scale',Object.keys(scales)), period:opt('period',[30,...periods]),
   date:qs.get('date'), month:qs.get('month'), selected:qs.get('id')
 };
@@ -92,15 +93,19 @@ async function day(date) {
   return cache.get(date);
 }
 function defaultSelection() {
-  if (page()==='style') return (rows.find(reviewFor)||rows.find(hasOpeningData)||rows[0]).id;
+  if (page()==='style') {
+    const preferred=rows.find(r=>verdictFor(r)==='优先考虑')||rows.find(r=>verdictFor(r)==='可试跟');
+    return (preferred||rows.find(reviewFor)||rows.find(hasOpeningData)||rows[0]).id;
+  }
   return rows[0].id;
 }
 function updateUrl() {
   if (local) return;
   const params = new URLSearchParams();
-  const defaults = {kind:'traders',scale:'copyAum',period:30,date:index.latest,month:index.latest.slice(0,7),selected:defaultSelection()};
+  const defaults = {kind:'traders',scale:'copyAum',fit:'balanced',period:30,date:index.latest,month:index.latest.slice(0,7),selected:defaultSelection()};
   for (const [k,v] of Object.entries(state)) if (v && v!==defaults[k]) params.set(k==='selected'?'id':k,v);
   if (page()==='style') params.delete('period');
+  else params.delete('fit');
   history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+'#'+page());
 }
 function board(data) {
@@ -308,15 +313,17 @@ function about() {
     <h3>规模和名次</h3><p>仅统计合约带单项目。默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。按规模从高到低，保留满员项目，关闭智能筛选。前三占比为榜内前三名规模之和除以前十合计。</p>
     <p>带单员榜按币安披露的项目关联去重，每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。切换规模口径会重新取前十。</p>
     <h3>风格与跟单判断</h3><p>每个合约项目单独判断，公域、私域不共用结论。只评价近 90 天内有可核实开仓记录的项目。样本需能核对开仓时间、品种、方向、开仓均价和峰值持仓量。未取得记录或只有窗口前开出的旧仓时显示“不评价”，不沿用旧点评。已有开仓数据但尚未撰写点评时显示“待点评”。</p>
-    <p>以希望控制回撤、按比例自动跟单且不临时追加保证金的人为参考。评价采用注明日期的近 90 天资料，不足 90 天按实际记录。数据每天更新，文字结论保留评价日期。</p>
+    <p>跟单偏好默认“均衡”，兼顾交易优势、回撤修复和执行难度。“稳健”优先控制回撤与资金占用。“进取”接受更大的净值波动，更重视入场逻辑与执行效率。切换偏好时，只改变跟单判断与理由。实际回撤、风险风格、开仓评价和马丁标记保持一致。</p>
+    <p>评价采用注明日期的近 90 天资料，不足 90 天按实际记录。滚动数据每日更新，文字结论保留评价日期。交易活跃或曾经快速回本都不能单独证明长期盈利能力。</p>
     <p>风险风格综合考虑回撤深度、急跌频率、同向仓位重叠和逆势加仓。由相对克制、偏进取、激进到极度激进，表示观察到的风险依次增大。资料不足时单独说明。开仓评价侧重仓位分配和退出纪律，不能由已平仓胜率推断入场时机。</p>
-    <p>“不建议跟”表示风险或复制难度过高。“暂时观望”表示缺少足够的观察期或关键信息。“先做模拟”表示值得验证执行偏差，暂不建议实盘。“有条件考虑”需要先满足文中所列条件。以上是本站的定性判断，不能保证收益或限制最大损失。</p>
+    <p>“优先考虑”表示相同偏好下值得先比较，仍需满足文中的跟单条件。“可试跟”适合在限定的风险额度内验证。“先做模拟”表示需要先核实执行偏差或观察策略持续性。“不建议跟”表示与所选偏好不符，或仓位风险过大。以上是定性判断，不能保证收益或限制最大损失。</p>
     <h3>90 天风险数据</h3><p>胜率按币安盈利笔数除以总笔数计算，0 笔留空。交易量占比不能代表持仓权重。“其他”合并前四个品种以外的交易量。项目不足 90 天时，频率按已运行天数向上取整估算。</p>
     <p>日均至少 10 笔为交易密集，至少 1 笔为交易较频繁，不足 0.25 笔为交易稀疏，其余称为间歇交易。至少 10 笔且胜率达到 80% 标为高胜率，最大回撤达到 50% 标为深度回撤。以上均为本站描述标准。</p>
     <p>仓位历史最多读取 5 页共 500 条。按 UTC 日期筛选最近 90 天内全部平仓的记录，按仓位 ID 去重。一个仓位可含多笔成交，未平和部分平仓均不计。至少 5 个样本才归纳持仓习惯。持仓时长中位数不足 24 小时称持仓偏短，达到 24 小时称持仓偏长，多单或空单按个数占比达到 65% 称偏多或偏空。</p>
     <p>在每个样本新仓开仓时，检查其余样本是否仍有同向仓位存续。已在期初持有的旧仓也可能与新仓重叠。平仓和开仓同一时刻不计重叠。同时持仓峰值是这些开仓时点中可见的最大持仓数。未平仓和未公开的仓位可能导致低估。同向重叠本身不能证明马丁。</p>
     <p>收益路径使用币安 90 天累计收益率序列。将各点换算为 1 加累计收益率后，按峰值到后续低点的最大相对跌幅标出回撤区间，恢复日是此后首次达到原峰值的样本日。曲线与实时指标可能异步，回撤统计以币安披露为准。曲线日期按 UTC，个案成交按北京时间。</p>
     <p>单日变化按相邻两日净值之比减 1 计算，排除项目启动前、日期不连续和采集当天的未完成数据。跌幅达到 10% 的天数与可比较的天数一起显示。相关性只采用共同日期的日变化计算 Pearson 系数，不能推断交易指令相同。</p>
+    <p>从窗口首个可用净值起算，严格超过此前高点才算创新高。回撤至少 10% 的天数按当日净值与截至当日的最高值比较，区别于单日跌幅。连续低于前高的天数在收复前高或数据中断时重新计数，包含期末仍未收复的区间。</p>
     <h3>策略标记</h3><p>“马丁”表示人工确认，“疑似马丁”表示公开成交曾多次出现浮亏时放大仓位，尚无法确认交易规则。未标记表示没有标注。标签由人工维护，币安未提供策略认证。点名字可看依据或在本机修改。</p>
     <p>标签按合约项目 ID 匹配，复盘时也显示当前标记。每日更新不会改动${external(repo+'/blob/main/docs/'+manualPath,'共享名单')}。本机选择优先，选择“沿用共享名单”可恢复默认显示。</p>
     <h3>周期和历史</h3><p>规模与人数为采集时点值。收益率、最大回撤、带单及跟单者盈亏取自币安的 7、30、90、180、365 天窗口。曲线来自各期 ROI 序列。项目可能不满一个完整周期，个别序列会滞后。缺失值显示为 “—”。</p>
@@ -337,7 +344,7 @@ function controls(monthly) {
   </div>`:'')+`<div class="filters">
     <select id="kind" aria-label="榜单类型">${options(kinds,state.kind)}</select>
     <select id="scale" aria-label="排名指标">${options(scales,state.scale)}</select>
-    ${page()==='style'?'<span class="fixed-window">近 90 天 · 币安合约</span>':`<div class="periods"><span>业绩周期</span>${segment('period',Object.fromEntries(periods.map(n=>[n,n+'天'])),state.period)}</div>`}
+    ${page()==='style'?`<div class="fit-control"><span>跟单偏好</span>${segment('fit',followStyles,state.fit)}</div>`:`<div class="periods"><span>业绩周期</span>${segment('period',Object.fromEntries(periods.map(n=>[n,n+'天'])),state.period)}</div>`}
   </div>`;
 }
 function showError(error) {
