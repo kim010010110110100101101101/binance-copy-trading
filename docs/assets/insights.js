@@ -9,9 +9,18 @@ async function readReviews() {
   } catch { /* The quantitative analysis still works without the editorial notes. */ }
   return {};
 }
+function hasOpeningData(row) {
+  const pos=sample(row);
+  return Number.isSafeInteger(pos?.entries) && pos.entries>0 && pos.entries<=pos.n;
+}
 function reviewFor(row) {
+  if (!hasOpeningData(row)) return null;
   const item=reviews[row.id];
   return item?.period===90 && item.date<=snap.date && item.verdict && item.opening ? item : null;
+}
+function verdictFor(row) {
+  if (!hasOpeningData(row)) return '不评价';
+  return reviewFor(row)?.verdict || '待点评';
 }
 function verdictClass(note) {
   return ({'不建议跟':'avoid','暂时观望':'wait','先做模拟':'simulate','有条件考虑':'consider'})[note?.verdict]||'';
@@ -46,6 +55,7 @@ function dailyRisk(series,start,capturedAt) {
     drops:changes.filter(n=>n<=-10).length};
 }
 function styleSummary(row) {
+  if (!hasOpeningData(row)) return [];
   const pos=sample(row), m=row.metrics,total=m.orders?.total;
   const age=row.start?Math.max(1,Math.ceil((Date.parse(snap.capturedAt)-row.start)/86400000)):90;
   const span=Math.min(age,90);
@@ -136,6 +146,9 @@ function drawdownChart(row) {
   </section>`;
 }
 function reviewBlock(row) {
+  if (!hasOpeningData(row)) {
+    return '<p class="no-entry">未取得近 90 天内可核实的开仓记录，本期不做评价。</p>';
+  }
   const note=reviewFor(row);
   const label=strategySummary(row);
   if (!note) return `<div class="review"><p class="ins-note">该快照暂无独立风格点评。马丁标记为「${esc(label)}」。下方展示滚动风险数据。</p></div>`;
@@ -161,7 +174,7 @@ function reviewBlock(row) {
     <p class="review-source">以按比例自动跟单、希望控制回撤且不临时追加保证金为前提。评价基于撰写时的公开资料，马丁标记由人工维护，未标记不代表已排除。</p>
   </section>`;
 }
-function styleDetail(row) {
+function styleData(row) {
   const m=row.metrics,orders=m.orders,tags=styleSummary(row);
   const risk=dailyRisk(m.series,row.start,snap.capturedAt);
   const win=orders?orders.total?orders.won/orders.total*100:null:m.winRate;
@@ -172,32 +185,37 @@ function styleDetail(row) {
     ['交易笔数',orders?fmt(orders.total,0):'—',''],
     ['胜率',win==null?'—':fmt(win,1)+'%','']
   ];
-  return `<article class="panel ins-detail">
-    <div class="ins-head"><div class="ins-title"><h2>${esc(row.name)}</h2>${badge(row.id)}<span class="tag">${esc(types[row.type]||'其他')}</span></div>
-      <button class="link" data-open="${row.id}">项目详情 →</button></div>
-    ${reviewBlock(row)}
-    <div class="reading"><h3>90 天风险数据 · ${snap.date}</h3>
+  return `<div class="reading"><h3>90 天风险数据 · ${snap.date}</h3>
       <div class="ins-tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>
       <div class="ins-numbers">${stats.map(([k,v,color])=>`<div>${k}<b class="${color}">${v}</b></div>`).join('')}</div>
       <p class="ins-note">每日更新。单日指标只统计项目启动后可比较的完整 UTC 日变化。${esc(lag(m))}</p>
     </div>
     ${drawdownChart(row)}
     <div class="ins-charts"><section><h3>公开仓位与开仓重叠</h3>${samplePanel(row)}</section>
-      <section><h3>交易量分布</h3>${mixChart(m)}</section></div>
+      <section><h3>交易量分布</h3>${mixChart(m)}</section></div>`;
+}
+function styleDetail(row) {
+  const available=hasOpeningData(row);
+  return `<article class="panel ins-detail">
+    <div class="ins-head"><div class="ins-title"><h2>${esc(row.name)}</h2>${available?badge(row.id):''}<span class="tag">${esc(types[row.type]||'其他')}</span></div>
+      <button class="link" data-open="${row.id}">项目详情 →</button></div>
+    ${reviewBlock(row)}
+    ${available?styleData(row):''}
     <div class="ins-foot"><a href="#about">评价与统计口径</a>${external(official(row.id),'币安项目详情')}</div>
   </article>`;
 }
 function stylePage() {
   const row=rows.find(p=>p.id===state.selected)||rows[0];
-  const choices=Object.fromEntries(rows.map(r=>[r.id,r.rank+'. '+r.name+' · '+(types[r.type]||'其他')+' · '+(reviewFor(r)?.verdict||'待点评')]));
+  const choices=Object.fromEntries(rows.map(r=>[r.id,r.rank+'. '+r.name+' · '+(types[r.type]||'其他')+' · '+verdictFor(r)]));
   const list=rows.map(r=>{
+    const available=hasOpeningData(r);
     const note=reviewFor(r);
-    const brief=[types[r.type]||'其他',note?.risk||'待评估'].join(' · ');
+    const brief=[types[r.type]||'其他',available?(note?.risk||'待评估'):'无开仓数据'].join(' · ');
     return `<button data-trader="${r.id}" aria-pressed="${r.id===row.id}">
       <span class="ins-rank">${r.rank}</span>
-      <span class="ins-person"><span><strong>${esc(r.name)}</strong>${badge(r.id)}</span>
+      <span class="ins-person"><span><strong>${esc(r.name)}</strong>${available?badge(r.id):''}</span>
       <small>${esc(brief)}</small></span>
-      <b class="${verdictClass(note)}">${esc(note?.verdict||'待点评')}</b>
+      <b class="${available?verdictClass(note):'unrated'}">${esc(verdictFor(r))}</b>
     </button>`;
   }).join('');
   return `<div class="ins-layout">

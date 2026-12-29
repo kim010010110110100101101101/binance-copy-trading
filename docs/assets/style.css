@@ -268,6 +268,8 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
 .ins-layout .wait{color:#99600a}
 .ins-layout .simulate{color:#2166b8}
 .ins-layout .consider{color:#087866}
+.ins-layout .unrated{color:var(--muted);font-weight:500}
+.ins-detail .no-entry{margin:18px 0;padding:16px;background:#f3f7fb;border-radius:12px}
 .ins-mobile{display:none}
 .ins-detail{padding:24px 28px 18px}
 .ins-title{flex-wrap:wrap;gap:9px}

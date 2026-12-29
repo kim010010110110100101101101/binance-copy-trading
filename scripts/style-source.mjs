@@ -41,7 +41,9 @@ export function sampleStats(data, now) {
     const n=list.length;
     // Count overlap only at entries inside the window. Older positions can
     // still be active at entry. A close and open at the same time don't overlap.
-    const entries=list.filter(p=>p.opened>=firstDay);
+    // A timestamp alone is insufficient evidence for an entry assessment.
+    const entries=list.filter(p=>p.opened>=firstDay && typeof p.symbol==='string' && p.symbol.trim() &&
+      Number.isFinite(p.avgCost) && p.avgCost>0 && Number.isFinite(p.maxOpenInterest) && p.maxOpenInterest>0);
     let sameSide=0,peakOpen=0,peakSide=0;
     for (const entry of entries) {
       const other=list.filter(p=>p!==entry && p.opened<=entry.opened && entry.opened<p.closed);

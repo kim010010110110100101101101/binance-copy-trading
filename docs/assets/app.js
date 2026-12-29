@@ -91,10 +91,14 @@ async function day(date) {
   }
   return cache.get(date);
 }
+function defaultSelection() {
+  if (page()==='style') return (rows.find(reviewFor)||rows.find(hasOpeningData)||rows[0]).id;
+  return rows[0].id;
+}
 function updateUrl() {
   if (local) return;
   const params = new URLSearchParams();
-  const defaults = {kind:'traders',scale:'copyAum',period:30,date:index.latest,month:index.latest.slice(0,7),selected:rows?.[0]?.id};
+  const defaults = {kind:'traders',scale:'copyAum',period:30,date:index.latest,month:index.latest.slice(0,7),selected:defaultSelection()};
   for (const [k,v] of Object.entries(state)) if (v && v!==defaults[k]) params.set(k==='selected'?'id':k,v);
   if (page()==='style') params.delete('period');
   history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+'#'+page());
@@ -185,7 +189,7 @@ function focusPanel(row) {
   </div>
   <div class="roi"><span>${state.period} 天收益率</span><b class="${tone(m.roi)}">${percent(m.roi)}</b><span class="warning-text">${lag(m)}</span></div>
   ${makePlot(m,true)}
-  <div class="bottom-line"><span>最大回撤 <b>${fmt(m.mdd)}%</b></span><button class="link" data-review="${row.id}">风格点评</button><button class="link" data-open="${row.id}">查看详情 →</button></div>`;
+  <div class="bottom-line"><span>最大回撤 <b>${fmt(m.mdd)}%</b></span>${hasOpeningData(row)?`<button class="link" data-review="${row.id}">风格点评</button>`:'<span>无开仓数据，不评价</span>'}<button class="link" data-open="${row.id}">查看详情 →</button></div>`;
 }
 function overview() {
   const total=rows.reduce((s,r)=>s+r.amount,0);
@@ -272,7 +276,7 @@ function showProfile(id) {
         return `<tr class="${activePeriod()===n?'active':''}"><td>${n} 天</td><td class="${tone(m.roi)}">${percent(m.roi)}</td><td>${fmt(m.mdd)}%</td><td class="${tone(m.pnl)}">${signed(m.pnl)}</td><td class="${tone(m.copierPnl)}">${signed(m.copierPnl)}</td><td>${makePlot(m)}</td></tr>`;
       }).join('')}</tbody></table></div>
     <div class="fine">快照 ${snap.date} · 金额单位 USDT · 项目 ID ${row.id} <span class="warning-text">${lag(row.metrics)}</span></div>
-    ${page()!=='style'?`<div class="review-link"><button class="link" data-review="${row.id}">查看带单风格与跟单判断 →</button></div>`:''}
+    ${page()!=='style'&&hasOpeningData(row)?`<div class="review-link"><button class="link" data-review="${row.id}">查看带单风格与跟单判断 →</button></div>`:''}
     ${tagEditor(id)}
     <div id="history"></div>
     <div class="modal-foot"><button class="link" data-chart="${row.id}">在主图查看曲线 ↑</button>${external(official(row.id),'币安项目详情')}</div>`;
@@ -303,7 +307,8 @@ function about() {
     <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每日 21:17 采集，23:17 补查，GitHub 调度可能延迟。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
     <h3>规模和名次</h3><p>仅统计合约带单项目。默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。按规模从高到低，保留满员项目，关闭智能筛选。前三占比为榜内前三名规模之和除以前十合计。</p>
     <p>带单员榜按币安披露的项目关联去重，每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。切换规模口径会重新取前十。</p>
-    <h3>风格与跟单判断</h3><p>以希望控制回撤、按比例自动跟单且不临时追加保证金的人为参考。每个合约项目单独评价，公域、私域不共用结论。评价使用注明日期前的 90 天资料，不足 90 天按实际记录。数据每天更新，文字结论保留评价日期。新上榜项目未评价时显示“待点评”。</p>
+    <h3>风格与跟单判断</h3><p>每个合约项目单独判断，公域、私域不共用结论。只评价近 90 天内有可核实开仓记录的项目。样本需能核对开仓时间、品种、方向、开仓均价和峰值持仓量。未取得记录或只有窗口前开出的旧仓时显示“不评价”，不沿用旧点评。已有开仓数据但尚未撰写点评时显示“待点评”。</p>
+    <p>以希望控制回撤、按比例自动跟单且不临时追加保证金的人为参考。评价采用注明日期的近 90 天资料，不足 90 天按实际记录。数据每天更新，文字结论保留评价日期。</p>
     <p>风险风格综合考虑回撤深度、急跌频率、同向仓位重叠和逆势加仓。由相对克制、偏进取、激进到极度激进，表示观察到的风险依次增大。资料不足时单独说明。开仓评价侧重仓位分配和退出纪律，不能由已平仓胜率推断入场时机。</p>
     <p>“不建议跟”表示风险或复制难度过高。“暂时观望”表示缺少足够的观察期或关键信息。“先做模拟”表示值得验证执行偏差，暂不建议实盘。“有条件考虑”需要先满足文中所列条件。以上是本站的定性判断，不能保证收益或限制最大损失。</p>
     <h3>90 天风险数据</h3><p>胜率按币安盈利笔数除以总笔数计算，0 笔留空。交易量占比不能代表持仓权重。“其他”合并前四个品种以外的交易量。项目不足 90 天时，频率按已运行天数向上取整估算。</p>
@@ -366,7 +371,7 @@ async function render() {
     return;
   }
   rows=board(snap);
-  if (!rows.some(r=>r.id===state.selected)) state.selected=rows[0].id;
+  if (!rows.some(r=>r.id===state.selected)) state.selected=defaultSelection();
   $('#content').innerHTML=controls(monthly)+(current==='style'?stylePage():overview()+table())+`<div class="stamp">采集于 ${china(snap.capturedAt)}（北京时间） · <a href="#about">数据口径</a></div>`;
   if (current==='style') updateUrl();
   else selectRow(state.selected);
@@ -401,6 +406,8 @@ document.addEventListener('change',e=>{
   redraw();
 });
 document.addEventListener('click',e=>{
+  if (e.target.closest('nav a[href="#style"]') && page()!=='style' &&
+      !rows?.some(r=>r.id===state.selected && hasOpeningData(r))) state.selected=null;
   const el=e.target.closest('button,[data-open]');
   if (!el) return;
   const d=el.dataset;

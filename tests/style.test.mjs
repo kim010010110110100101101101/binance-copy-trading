@@ -59,7 +59,7 @@ test('统计新仓与同向仓的重叠，跨期旧仓计入在仓数，平仓�
   const now=Date.parse('2026-12-29T04:30:00Z');
   const day=86400000;
   const firstDay=Date.UTC(2026,9,1);
-  const trade=(positionId,a,b,side='Long')=>({positionId,side,status:'All Closed',closingPnl:0,
+  const trade=(positionId,a,b,side='Long')=>({positionId,side,symbol:'BTCUSDT',avgCost:100,maxOpenInterest:1,status:'All Closed',closingPnl:0,
     opened:firstDay+a*day,closed:firstDay+b*day});
   const list=[trade('a',-30,2),trade('b',1,4),trade('c',1,2,'Short'),trade('d',4,6)];
   const result=sampleStats({list},now).byPeriod[90];
@@ -67,6 +67,31 @@ test('统计新仓与同向仓的重叠，跨期旧仓计入在仓数，平仓�
   assert.equal(result.sameSide,1);
   assert.equal(result.peakOpen,3);
   assert.equal(result.peakSide,2);
+});
+
+test('近 90 天无可核实开仓时，即使有旧点评、交易笔数或平仓记录也不作评价',()=>{
+  const now=Date.parse('2026-12-29T04:30:00Z');
+  const trade={positionId:'a',opened:Date.UTC(2026,9,1),closed:now-1,status:'All Closed',
+    side:'Long',symbol:'BTCUSDT',avgCost:100,maxOpenInterest:1,closingPnl:1};
+  const history=fields=>sampleStats({list:[{...trade,...fields}]},now);
+  const context={snap:{date:'2026-12-29'},note:{period:90,date:'2026-12-28',opening:'可核实',verdict:'先做模拟'}};
+  const ui=runInNewContext(readFileSync('docs/assets/insights.js','utf8')+
+    '\nreviews={example:note}; ({reviewFor,verdictFor,reviewBlock,styleSummary})',context);
+  const row={id:'example',metrics:{orders:{total:100,won:90},mdd:55}};
+  for (const positions of [null,{},sampleStats({list:[]},now),history({opened:trade.opened-1}),
+    history({avgCost:0}),history({maxOpenInterest:null}),history({symbol:''}),history({side:'BOTH'}),
+    history({status:'Partially Closed'}),{byPeriod:{90:{n:10}}}]) {
+    row.positions=positions;
+    assert.equal(ui.reviewFor(row),null);
+    assert.equal(ui.verdictFor(row),'不评价');
+    assert.equal(ui.styleSummary(row).length,0);
+    assert.match(ui.reviewBlock(row),/本期不做评价/);
+  }
+  row.positions=history({});
+  assert.equal(ui.verdictFor(row),'先做模拟');
+  assert.equal(ui.verdictFor({...row,id:'other'}),'待点评');
+  context.snap.date='2026-12-27';
+  assert.equal(ui.verdictFor(row),'待点评');
 });
 
 test('单日风险剔除启动前、缺口及当日未完结的曲线点',()=>{
