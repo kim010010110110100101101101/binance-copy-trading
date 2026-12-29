@@ -64,7 +64,7 @@ const external = (url,label)=>`<a href="${url}" target="_blank" rel="noopener no
 const official = id => source+'/lead-details/'+id+'?timeRange='+state.period+'D';
 const options = (obj,current) => Object.entries(obj).map(([key,label])=>`<option value="${esc(key)}" ${String(current)===key?'selected':''}>${esc(label)}</option>`).join('');
 const segment = (key,obj,selected)=>`<div class="segment ${key}">${Object.entries(obj).map(([val,text])=>`<button data-key="${key}" data-value="${val}" aria-pressed="${String(selected)===val}">${text}</button>`).join('')}</div>`;
-const page = () => ['#daily','#monthly','#about'].includes(location.hash) ? location.hash.slice(1) : 'daily';
+const page = () => ['#daily','#style','#monthly','#about'].includes(location.hash) ? location.hash.slice(1) : 'daily';
 const qs = new URLSearchParams(location.search);
 const opt = (key,values) => values.find(v=>String(v)===qs.get(key)) ?? values[0];
 const state = {
@@ -183,7 +183,7 @@ function focusPanel(row) {
   </div>
   <div class="roi"><span>${state.period} 天收益率</span><b class="${tone(m.roi)}">${percent(m.roi)}</b><span class="warning-text">${lag(m)}</span></div>
   ${makePlot(m,true)}
-  <div class="bottom-line"><span>最大回撤 <b>${fmt(m.mdd)}%</b></span><button class="link" data-open="${row.id}">查看详情 →</button></div>`;
+  <div class="bottom-line"><span>最大回撤 <b>${fmt(m.mdd)}%</b></span><button class="link" data-review="${row.id}">风格点评</button><button class="link" data-open="${row.id}">查看详情 →</button></div>`;
 }
 function overview() {
   const total=rows.reduce((s,r)=>s+r.amount,0);
@@ -270,6 +270,7 @@ function showProfile(id) {
         return `<tr class="${state.period===n?'active':''}"><td>${n} 天</td><td class="${tone(m.roi)}">${percent(m.roi)}</td><td>${fmt(m.mdd)}%</td><td class="${tone(m.pnl)}">${signed(m.pnl)}</td><td class="${tone(m.copierPnl)}">${signed(m.copierPnl)}</td><td>${makePlot(m)}</td></tr>`;
       }).join('')}</tbody></table></div>
     <div class="fine">快照 ${snap.date} · 金额单位 USDT · 项目 ID ${row.id} <span class="warning-text">${lag(row.metrics)}</span></div>
+    ${page()!=='style'?`<div class="review-link"><button class="link" data-review="${row.id}">查看带单风格与交易分析 →</button></div>`:''}
     ${tagEditor(id)}
     <div id="history"></div>
     <div class="modal-foot"><button class="link" data-chart="${row.id}">在主图查看曲线 ↑</button>${external(official(row.id),'币安项目详情')}</div>`;
@@ -300,6 +301,10 @@ function about() {
     <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每日 21:17 采集，23:17 补查，GitHub 调度可能延迟。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
     <h3>规模和名次</h3><p>仅统计合约带单项目。默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。按规模从高到低，保留满员项目，关闭智能筛选。前三占比为榜内前三名规模之和除以前十合计。</p>
     <p>带单员榜按币安披露的项目关联去重，每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。切换规模口径会重新取前十。</p>
+    <h3>风格点评</h3><p>周期观察使用币安同期盈利笔数、总笔数、交易量分布和榜单业绩。胜率按盈利笔数除以总笔数计算，0 笔留空。交易量占比不能代表持仓权重。“其他”合并前四个品种以外的交易量。项目存续不足一个周期时，频率按已运行天数向上取整估算。</p>
+    <p>日均至少 10 笔为交易密集，至少 1 笔为交易较频繁，不足 0.25 笔为交易稀疏，其余称为间歇交易。至少 10 笔且胜率达到 80% 标为高胜率，最大回撤达到 50% 标为深度回撤。以上均为本站描述标准。</p>
+    <p>从币安仓位历史首屏最多 100 条中，按平仓时间选取本期已全部平仓的记录，按仓位 ID 去重。一个仓位可含多笔成交，未平和部分平仓均不计。至少 5 个样本才归纳持仓习惯。持仓时长中位数不足 24 小时称持仓偏短，达到 24 小时称持仓偏长，多单或空单按个数占比达到 65% 称偏多或偏空。样本不代表全部交易，平仓盈亏与项目总盈亏口径不同。</p>
+    <p>“交易复盘”是带日期的独立点评。每日只更新观察与数据，复盘不随周期切换。未公开的信息不作推断，历史表现无法保证未来结果。</p>
     <h3>策略标记</h3><p>“马丁”表示人工确认，“疑似马丁”表示公开成交曾多次出现浮亏时放大仓位，尚无法确认交易规则。未标记表示没有标注。标签由人工维护，币安未提供策略认证。点名字可看依据或在本机修改。</p>
     <p>标签按合约项目 ID 匹配，复盘时也显示当前标记。每日更新不会改动${external(repo+'/blob/main/docs/'+manualPath,'共享名单')}。本机选择优先，选择“沿用共享名单”可恢复默认显示。</p>
     <h3>周期和历史</h3><p>规模与人数为采集时点值。收益率、最大回撤、带单及跟单者盈亏取自币安的 7、30、90、180、365 天窗口。曲线来自各期 ROI 序列。项目可能不满一个完整周期，个别序列会滞后。缺失值显示为 “—”。</p>
@@ -346,7 +351,7 @@ async function render() {
   const dateOptions=Object.fromEntries(index.days.slice().reverse().map(d=>[d,d]));
   $('#asof').innerHTML=`<i class="dot ${overdue||historical?'amber':''}"></i>
     <span>${local?'离线':historical?'复盘':'截至'}</span>
-    ${current==='daily'&&!local?`<select id="date" aria-label="选择快照日期">${options(dateOptions,date)}</select>`:`<strong>${date}</strong>`}
+    ${['daily','style'].includes(current)&&!local?`<select id="date" aria-label="选择快照日期">${options(dateOptions,date)}</select>`:`<strong>${date}</strong>`}
     ${historical?'<button class="link" id="latest">最新</button>':''}`;
   $('#warning').textContent=[overdue?'最新快照已超过 36 小时，请查看更新日志。':'',tagsUnavailable?'共享策略名单暂不可用，仅显示本机标记。':''].join('');
   if (current==='about') {
@@ -355,8 +360,9 @@ async function render() {
   }
   rows=board(snap);
   if (!rows.some(r=>r.id===state.selected)) state.selected=rows[0].id;
-  $('#content').innerHTML=controls(monthly)+overview()+table()+`<div class="stamp">采集于 ${china(snap.capturedAt)}（北京时间） · <a href="#about">数据口径</a></div>`;
-  selectRow(state.selected);
+  $('#content').innerHTML=controls(monthly)+(current==='style'?stylePage():overview()+table())+`<div class="stamp">采集于 ${china(snap.capturedAt)}（北京时间） · <a href="#about">数据口径</a></div>`;
+  if (current==='style') updateUrl();
+  else selectRow(state.selected);
 }
 const redraw=()=>render().catch(showError);
 function navigate() {
@@ -365,6 +371,7 @@ function navigate() {
   redraw();
 }
 document.addEventListener('change',e=>{
+  if (e.target.id==='trader') return chooseTrader(e.target.value);
   if (e.target.id==='strategy') {
     const {id}=e.target.dataset;
     try {
@@ -383,14 +390,20 @@ document.addEventListener('change',e=>{
   }
   if (!['scale','kind','date','month'].includes(e.target.id)) return;
   state[e.target.id]=e.target.value;
-  state.selected=null;
+  if (e.target.id!=='date') state.selected=null;
   redraw();
 });
 document.addEventListener('click',e=>{
   const el=e.target.closest('button,[data-open]');
   if (!el) return;
   const d=el.dataset;
-  if (d.key) {
+  if (d.trader) return chooseTrader(d.trader);
+  if (d.next) return chooseTrader(rows[(rows.findIndex(r=>r.id===state.selected)+Number(d.next)+rows.length)%rows.length].id);
+  if (d.review) {
+    state.date=snap.date;
+    state.selected=d.review;
+    location.hash='style';
+  } else if (d.key) {
     const prev=state[d.key];
     state[d.key]=d.key==='period'?Number(d.value):d.value;
     if (prev===state[d.key]) return;
@@ -399,7 +412,13 @@ document.addEventListener('click',e=>{
   else if (d.step) selectRow(rows[(rows.findIndex(r=>r.id===state.selected)+Number(d.step)+rows.length)%rows.length].id);
   else if (d.open) showProfile(d.open);
   else if (d.chart) {
-    $('#profile').close(); selectRow(d.chart);
+    $('#profile').close();
+    if (page()==='style') {
+      state.selected=d.chart;
+      location.hash='daily';
+      return;
+    }
+    selectRow(d.chart);
     $('#focus').scrollIntoView({block:'center',behavior:'smooth'});
   } else if (d.snapshot) {
     state.selected=d.id;
@@ -411,7 +430,7 @@ document.addEventListener('click',e=>{
     state.date=el.id==='latest'?index.latest:snap.date;
     if (el.id==='latest') state.month=index.latest.slice(0,7);
     state.selected=null;
-    if (page()==='daily') navigate();
+    if (page()==='daily'||page()==='style') navigate();
     else location.hash='daily';
   }
 });
@@ -421,7 +440,7 @@ $('#profile').onclick=e=>{if(e.target===$('#profile') && !e.target.closest('.sec
 }};
 async function start() {
   if (local) $('#offline').remove();
-  [manualTags,index]=await Promise.all([readSharedTags(),local?{days:[local.date],latest:local.date,months:{[local.date.slice(0,7)]:local.date}}:get('index')]);
+  [manualTags,index,reviews]=await Promise.all([readSharedTags(),local?{days:[local.date],latest:local.date,months:{[local.date.slice(0,7)]:local.date}}:get('index'),readReviews()]);
   if (!index.days.includes(state.date)) state.date=index.latest;
   if (!Object.hasOwn(index.months,state.month)) state.month=state.date.slice(0,7);
   latest=await day(index.latest);

@@ -40,10 +40,14 @@ await writeFile(dir+'index.json',json(index));
 const html = await readFile('docs/index.html','utf8');
 const css = await readFile('docs/assets/style.css','utf8');
 const app = await readFile('docs/assets/app.js','utf8');
+const insights = await readFile('docs/assets/insights.js','utf8');
+const reviews = JSON.parse(await readFile('docs/manual/reviews.json','utf8'));
 const manual = JSON.parse(await readFile('docs/manual/martingale.json','utf8'));
 const data = await readFile(dir+'days/'+index.latest+'.json','utf8');
 await writeFile('docs/offline.html',html
   .replace('<link rel="stylesheet" href="assets/style.css">',()=>'<style>'+css+'</style>')
+  .replace('<script src="assets/insights.js"></script>',()=>'<script>window.embeddedReviews='+
+    JSON.stringify(reviews).replaceAll('<','\\u003c')+';\n'+insights+'</script>')
   .replace('<script src="assets/app.js"></script>',()=>'<script>window.embedded='+data.replaceAll('<','\\u003c')+
     ';\nwindow.manualTags='+JSON.stringify(manual).replaceAll('<','\\u003c')+';\n'+app+'</script>'));
 console.log('最新快照',index.latest,'共',index.days.length,'天',monthly.size,'个月');

@@ -1,0 +1,109 @@
+import { setTimeout as wait } from 'node:timers/promises';
+import { periods } from './core.mjs';
+
+const root = 'https://www.binance.com/bapi/futures/v1/';
+const detail = 'public/future/copy-trade/lead-portfolio/performance';
+const history = 'friendly/future/copy-trade/lead-portfolio/position-history';
+const pageSize = 100;
+
+export function orderStats(data, days) {
+  if (data?.timeRange !== days+'D') return null;
+  const {winOrders:won,totalOrder:total} = data;
+  if (![won,total].every(Number.isSafeInteger) || won<0 || total<won) return null;
+  return {won,total};
+}
+
+export function mixStats(data, days) {
+  if (data?.timeRange !== days+'D' || !Array.isArray(data.data)) return null;
+  const parts=data.data;
+  if (!parts.length || parts.some(p=>typeof p?.asset!=='string' || !p.asset.trim() ||
+      !Number.isFinite(p.volume) || p.volume<0 || p.volume>100)) return null;
+  const sum=parts.reduce((s,p)=>s+p.volume,0);
+  if (Math.abs(sum-100)>1) return null;
+  return parts.filter(p=>p.volume>0).map(p=>[p.asset,p.volume]).sort((a,b)=>b[1]-a[1]);
+}
+
+// Only retain summaries. A closed position can include many partial fills.
+export function sampleStats(data, now) {
+  if (!Array.isArray(data?.list)) return null;
+  const positions=new Map();
+  for (const p of data.list) {
+    if (p.status!=='All Closed'||!p.positionId||!['Long','Short'].includes(p.side) ||
+        !Number.isSafeInteger(p.opened)||!Number.isSafeInteger(p.closed)||
+        p.opened<=0||p.closed<p.opened||p.closed>now||!Number.isFinite(p.closingPnl)) continue;
+    positions.set(p.positionId,p);
+  }
+  const byPeriod={};
+  for (const days of periods) {
+    const list=[...positions.values()].filter(p=>p.closed>now-days*86400000);
+    if (!list.length) continue;
+    const times=list.map(p=>p.closed-p.opened).sort((a,b)=>a-b);
+    const n=list.length;
+    const pnl=list.map(p=>p.closingPnl);
+    const gains=pnl.filter(v=>v>0),losses=pnl.filter(v=>v<0);
+    const sum=xs=>xs.reduce((s,x)=>s+x,0);
+    byPeriod[days]={
+      n,long:list.filter(p=>p.side==='Long').length,
+      medianMinutes:Math.round((times[Math.floor((n-1)/2)]+times[Math.floor(n/2)])/120000),
+      underDay:times.filter(t=>t<86400000).length,
+      wins:gains.length, losses:losses.length,
+      grossGains:+sum(gains).toFixed(4),grossLosses:+(-sum(losses)).toFixed(4),
+      largestGain:Math.max(0,...pnl),largestLoss:-Math.min(0,...pnl),
+      firstClose:Math.min(...list.map(p=>p.closed)),lastClose:Math.max(...list.map(p=>p.closed))
+    };
+  }
+  return {limited:data.total>data.list.length||data.list.length===pageSize,byPeriod};
+}
+
+async function optional(path,body) {
+  for (let attempt=0;attempt<2;attempt++) {
+    try {
+      const response=await fetch(root+path,{
+        signal:AbortSignal.timeout(8000),
+        ...(body && {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      });
+      if ([403,429,451].includes(response.status)) return {stop:true};
+      if (response.status===200) {
+        const json=await response.json();
+        if (json.code==='000000' && json.success) return {data:json.data};
+      }
+    } catch { /* Missing supplemental data must not prevent the core leaderboard refresh. */ }
+    if (attempt===0) await wait(600);
+  }
+  return {};
+}
+
+export async function collectStyle(profiles) {
+  const deadline=Date.now()+240000;
+  let stopped=false,misses=0;
+  const tasks=[];
+  for (const [id,p] of Object.entries(profiles)) {
+    tasks.push(async()=>{
+      const result=await optional(history,{portfolioId:id,pageNumber:1,pageSize});
+      if (result.stop) stopped=true;
+      p.positions=sampleStats(result.data,Date.now());
+      if (!p.positions) misses++;
+    });
+  }
+  for (const days of periods) for (const [id,p] of Object.entries(profiles)) {
+    const query='?portfolioId='+id+'&timeRange='+days+'D';
+    const window=p.windows[days];
+    for (const [suffix,key,parse] of [['','orders',orderStats],['/coin','mix',mixStats]]) {
+      tasks.push(async()=>{
+        const result=await optional(detail+suffix+query);
+        if (result.stop) stopped=true;
+        if (!result.data) misses++;
+        window[key]=parse(result.data,days);
+      });
+    }
+  }
+  const worker=async()=>{
+    while (!stopped && Date.now()<deadline && tasks.length) {
+      await tasks.shift()();
+      await wait(160);
+    }
+  };
+  await Promise.all([worker(),worker()]);
+  console.log('风格数据',Object.keys(profiles).length,'个合约项目，未取得的请求',misses+tasks.length);
+  if (misses||tasks.length) console.warn('部分风格数据不可用，保留各项目已取得的指标。');
+}

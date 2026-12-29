@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { periods, scales, chinaDay, metrics, topTen, validate, idOk } from './core.mjs';
+import { collectStyle } from './style-source.mjs';
 
 const root = 'https://www.binance.com/bapi/futures/v1/friendly/future/';
 const leaderboard = 'copy-trade/home-page/query-list';
@@ -92,6 +93,7 @@ if (process.argv.includes('--if-missing') && await hasEveningSnapshot()) {
   console.log('已有当日记录',date);
 } else {
   const snapshot = {date, futures:await collectFutures()};
+  await collectStyle(snapshot.futures.profiles);
   snapshot.capturedAt = new Date().toISOString();
   validate(snapshot);
   await mkdir('docs/data/days',{recursive:true});
