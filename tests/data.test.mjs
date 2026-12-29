@@ -68,3 +68,10 @@ test('个人历史索引与原始榜单的数据和月份对齐',()=>{
     }
   }
 });
+
+test('离线页内嵌完整的最新快照，无外部脚本或样式依赖',()=>{
+  const html=readFileSync('docs/offline.html','utf8');
+  assert.doesNotMatch(html,/<script src=|<link rel="stylesheet"/);
+  const json=html.match(/<script>window\.embedded=(.+)\n;/)?.[1];
+  assert.deepEqual(JSON.parse(json),read('days/'+index.latest));
+});

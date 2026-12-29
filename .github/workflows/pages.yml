@@ -36,8 +36,8 @@ jobs:
           else
             npm run refresh
           fi
-      - run: npm run build
-      - run: npm test
+      - name: 重建归档、离线页并测试
+        run: npm test
       - name: 保存完整快照和月榜
         run: |
           git add docs/data
