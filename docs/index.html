@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102b47">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23102d48'/%3E%3Cpath d='M10 29v-5m7 5V18m7 11V22m7 7V14' stroke='%235de3d4' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M9 18l8-7 6 4 7-7m-5 0h5v5' stroke='%23ffbc55' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
+  <title>币安带单观察 · 每日规模榜</title>
+  <meta name="description" content="查看币安合约与现货带单员规模前十、五档收益周期、跟单者盈亏和每月历史榜单。">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header><div class="wrap header">
+    <a class="brand" href="#daily">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#102d48"/><path d="M10 29v-5m7 5V18m7 11V22m7 7V14" stroke="#5de3d4" stroke-width="3" stroke-linecap="round"/><path d="M9 18l8-7 6 4 7-7m-5 0h5v5" stroke="#ffbc55" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      <span>币安带单观察<small>Binance Copy Trading</small></span>
+    </a>
+    <nav><a href="#daily">每日榜单</a><a href="#monthly">月度归档</a><a href="#about">数据口径</a></nav>
+    <div class="asof" id="asof"></div>
+  </div></header>
+  <main class="wrap">
+    <div id="warning" role="status"></div>
+    <div id="content"><p class="loading">正在读取榜单…</p></div>
+    <noscript>请启用 JavaScript 查看榜单。</noscript>
+  </main>
+  <footer class="wrap"><span>数据来自 Binance 跟单交易 · 历史表现不代表未来收益</span><div><a id="offline" href="offline.html" download="币安带单观察_最新榜单.html">下载离线版</a><a href="https://github.com/kim010010110110100101101101/binance-copy-trading" target="_blank" rel="noopener">GitHub ↗</a></div></footer>
+  <dialog id="profile" aria-labelledby="profile-name"></dialog>
+  <script src="assets/app.js"></script>
+</body>
+</html>

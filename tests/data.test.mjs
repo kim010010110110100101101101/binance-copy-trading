@@ -49,3 +49,22 @@ test('月榜与日榜一致，保留未截断的项目 ID',()=>{
     }
   }
 });
+
+test('个人历史索引与原始榜单的数据和月份对齐',()=>{
+  const history=read('history/monthly');
+  assert.deepEqual(history.map(p=>p.date),Object.values(index.months));
+  for (const entry of history) {
+    const month=entry.date.slice(0,7);
+    const days=read('history/'+month);
+    assert.deepEqual(days.map(p=>p.date),index.days.filter(day=>day.startsWith(month)));
+    assert.deepEqual(days.at(-1),entry);
+    const source=read('days/'+entry.date);
+    for (const market of ['futures','spot']) {
+      assert.deepEqual(entry[market].boards,source[market].boards);
+      for (const [id,p] of Object.entries(entry[market].profiles)) {
+        const {links,count,copyAum,aum}=source[market].profiles[id];
+        assert.deepEqual(p,{links,count,copyAum,aum});
+      }
+    }
+  }
+});

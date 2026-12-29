@@ -8,11 +8,24 @@ const index = archive(files.map(f=>f.slice(0,-5)));
 assert(index.latest,'请先运行 npm run refresh');
 const json = obj => JSON.stringify(obj,null,2)+'\n';
 const monthly = new Set(Object.values(index.months));
+const history = {monthly:[]};
 await mkdir(dir+'months',{recursive:true});
+await mkdir(dir+'history',{recursive:true});
 for (const date of index.days) {
   const snapshot = validate(JSON.parse(await readFile(dir+'days/'+date+'.json','utf8')));
   assert.equal(snapshot.date,date);
+  // A compact index lets a historical profile load without fetching every ROI curve.
+  const point = {date};
+  for (const market of markets) {
+    const {profiles,boards} = snapshot[market];
+    point[market] = {boards,profiles:{}};
+    for (const [id,{links,count,copyAum,aum}] of Object.entries(profiles)) {
+      point[market].profiles[id] = {links,count,copyAum,aum};
+    }
+  }
+  (history[date.slice(0,7)] ??= []).push(point);
   if (!monthly.has(date)) continue;
+  history.monthly.push(point);
   const summary = {date, capturedAt:snapshot.capturedAt};
   for (const market of markets) {
     const {profiles,boards} = snapshot[market];
@@ -26,5 +39,16 @@ for (const date of index.days) {
   }
   await writeFile(dir+'months/'+date.slice(0,7)+'.json',json(summary));
 }
+for (const [name,points] of Object.entries(history)) {
+  await writeFile(dir+'history/'+name+'.json', JSON.stringify(points)+'\n');
+}
 await writeFile(dir+'index.json',json(index));
+// Embed the most recent snapshot only. Treat all upstream text as data, including closing tags.
+const html = await readFile('docs/index.html','utf8');
+const css = await readFile('docs/assets/style.css','utf8');
+const app = await readFile('docs/assets/app.js','utf8');
+const data = await readFile(dir+'days/'+index.latest+'.json','utf8');
+await writeFile('docs/offline.html',html
+  .replace('<link rel="stylesheet" href="assets/style.css">',()=>'<style>'+css+'</style>')
+  .replace('<script src="assets/app.js"></script>',()=>'<script>window.embedded='+data.replaceAll('<','\\u003c')+';\n'+app+'</script>'));
 console.log('最新快照',index.latest,'共',index.days.length,'天',monthly.size,'个月');

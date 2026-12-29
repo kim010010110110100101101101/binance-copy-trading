@@ -1,0 +1,369 @@
+'use strict';
+const $ = selector => document.querySelector(selector);
+const esc = text => String(text).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const periods = [7,30,90,180,365];
+const markets = {futures:'合约',spot:'现货'};
+const scales = {copyAum:'跟单者总资产',aum:'项目总资产 AUM'};
+const kinds = {traders:'带单员榜',projects:'项目榜'};
+const types = {PRIVATE:'私域',PUBLIC:'公域',SIGNAL:'信号'};
+const repo = 'https://github.com/kim010010110110100101101101/binance-copy-trading';
+const source = 'https://www.binance.com/zh-CN/copy-trading';
+const local = window.embedded;
+const fmt = (value,n=2) => value == null ? '—' : value.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const signed = (v,n=2) => v!=null && Math.abs(v)<0.5*10**(-n)?fmt(0,n):(v>0?'+':'')+fmt(v,n);
+const percent = v => v==null?'—':signed(v)+'%';
+const tone = v => v>0?'pos':v<0?'neg':'';
+const china = ms => new Date(+new Date(ms)+28800000).toISOString().slice(0,16).replace('T',' ');
+const today = () => china(Date.now()).slice(0,10);
+const external = (url,label)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+const official = id => source+'/lead-details/'+id+'?timeRange='+state.period+'D';
+const options = (obj,current) => Object.entries(obj).map(([key,label])=>`<option value="${esc(key)}" ${String(current)===key?'selected':''}>${esc(label)}</option>`).join('');
+const segment = (key,obj,selected)=>`<div class="segment ${key}">${Object.entries(obj).map(([val,text])=>`<button data-key="${key}" data-value="${val}" aria-pressed="${String(selected)===val}">${text}</button>`).join('')}</div>`;
+const page = () => ['#daily','#monthly','#about'].includes(location.hash) ? location.hash.slice(1) : 'daily';
+const qs = new URLSearchParams(location.search);
+const opt = (key,values) => values.find(v=>String(v)===qs.get(key)) ?? values[0];
+const state = {
+  market:opt('market',Object.keys(markets)), kind:opt('kind',Object.keys(kinds)),
+  scale:opt('scale',Object.keys(scales)), period:opt('period',[30,...periods]),
+  date:qs.get('date'), month:qs.get('month'), selected:qs.get('id')
+};
+const cache = new Map();
+let index, snap, previous, rows, latest, serial=0;
+async function get(path) {
+  const response = await fetch('data/'+path+'.json',{cache:'no-cache'});
+  if (!response.ok) throw Error('HTTP '+response.status);
+  return response.json();
+}
+async function day(date) {
+  if (!date) return null;
+  if (local) return local;
+  if (!cache.has(date)) {
+    const data = await get('days/'+date);
+    if (date!==data.date) throw Error('日期不匹配');
+    if (cache.size>6) cache.delete(cache.keys().next().value);
+    cache.set(date,data);
+  }
+  return cache.get(date);
+}
+function updateUrl() {
+  if (local) return;
+  const params = new URLSearchParams();
+  const defaults = {market:'futures',kind:'traders',scale:'copyAum',period:30,date:index.latest,month:index.latest.slice(0,7),selected:rows?.[0]?.id};
+  for (const [k,v] of Object.entries(state)) if (v && v!==defaults[k]) params.set(k==='selected'?'id':k,v);
+  history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+'#'+page());
+}
+function board(data) {
+  if (!data) return [];
+  const m = data[state.market];
+  return m.boards[state.scale][state.kind].map((id,i)=>{
+    const p=m.profiles[id];
+    return {...p,id,rank:i+1,amount:p[state.scale],metrics:p.windows[state.period]};
+  });
+}
+function sameLeader(row,p) {
+  return state.kind==='projects'?row.id===p.id:p.links.some(id=>row.links.includes(id));
+}
+function rankChange(row,prior) {
+  const earlier = prior.find(p=>sameLeader(row,p));
+  if (!earlier) return prior.length?'<small class="new">新进</small>':'';
+  const delta=earlier.rank-row.rank;
+  return `<small class="${tone(delta)}">${delta?(delta>0?'↑':'↓')+Math.abs(delta):'–'}</small>`;
+}
+function makePlot(m,large=false) {
+  if (!m.series.length) return '<div class="empty">币安暂无曲线</div>';
+  const data=m.series;
+  const ys=data.map(p=>p[1]);
+  const lo=Math.min(...ys,0),hi=Math.max(...ys,0);
+  const padding=(hi-lo || 1)*0.09;
+  const max=hi+padding, min=lo-padding;
+  const coords=data.map(([t,y],i)=>[(t-data[0][0])/(data.at(-1)[0]-data[0][0]||1)*600,(max-y)/(max-min)*150]);
+  const path=coords.map(([x,y],i)=>(i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)).join('');
+  const color=m.roi>0?'#098976':m.roi<0?'#d74c54':'#7990a8';
+  if (!large) return `<svg class="mini" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" stroke="${color}" stroke-width="1.6" fill="none" vector-effect="non-scaling-stroke"/></svg>`;
+  const last=coords.at(-1);
+  const yZero=max/(max-min)*100;
+  const labels=[0,0.5,1].map(f=>`<div class="axis" style="top:${f*100}%"><span>${fmt(max-(max-min)*f,1)}%</span></div>`).join('');
+  return `<div class="graph">
+    <div class="plot" tabindex="0" role="group" aria-label="收益率曲线，左右方向键逐点查看">
+      ${labels}<div class="zero" style="top:${yZero}%"></div>
+      <svg viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${color}" stop-opacity=".19"/><stop offset="1" stop-color="${color}" stop-opacity=".01"/></linearGradient></defs>
+        <path d="${path} L600 150 L0 150Z" fill="url(#wash)"/>
+        <path d="${path}" stroke="${color}" stroke-width="2.2" fill="none" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+      </svg>
+      <b class="last-dot" style="top:${last[1]/1.5}%;background:${color}"></b>
+      <div class="cursor" hidden></div><span class="tip" hidden></span>
+    </div>
+    <div class="ticks"><span>${china(data[0][0]*1000).slice(0,10)}</span><span>${china(data.at(-1)[0]*1000).slice(0,10)}</span></div>
+  </div>`;
+}
+function interactive(data) {
+  const plot=$('.plot');
+  if (!plot) return;
+  const marker=$('.cursor'), tip=$('.tip');
+  let i=data.length-1;
+  function show(n) {
+    i=Math.max(0,Math.min(data.length-1,n));
+    const [time,value]=data[i];
+    const pct=(time-data[0][0])/(data.at(-1)[0]-data[0][0]||1)*100;
+    marker.hidden=tip.hidden=false;
+    marker.style.left=pct+'%';
+    tip.style.left='clamp(70px,'+pct+'%,100% - 70px)';
+    tip.textContent=china(time*1000).slice(5,10)+'   '+percent(value);
+  }
+  const hide=()=>{marker.hidden=tip.hidden=true};
+  plot.onpointermove=e=>{
+    const box=plot.getBoundingClientRect();
+    const t=data[0][0]+(e.clientX-box.left)/box.width*(data.at(-1)[0]-data[0][0]);
+    show(data.reduce((best,p,k)=>Math.abs(p[0]-t)<Math.abs(data[best][0]-t)?k:best,0));
+  };
+  plot.onkeydown=e=>{
+    if (e.key==='Escape') hide();
+    if (['ArrowLeft','ArrowRight'].includes(e.key)) {e.preventDefault(); show(i+(e.key==='ArrowLeft'?-1:1));}
+  };
+  plot.onpointerleave=plot.onblur=hide;
+}
+
+function lag(m) {
+  const end=m.series.at(-1)?.[0];
+  if (!end) return '暂无曲线';
+  const date=china(end*1000).slice(0,10);
+  return new Date(snap.date)-new Date(date)>86400000?'曲线截至 '+date.slice(5):'';
+}
+function focusPanel(row) {
+  const m=row.metrics;
+  return `<div class="focus-top">
+    <button data-open="${row.id}" class="person" title="查看带单详情"><strong>${esc(row.name)}</strong><span class="tag">${esc(types[row.type]||'其他')}</span></button>
+    <div class="arrows"><button data-step="-1" aria-label="上一名">‹</button><button data-step="1" aria-label="下一名">›</button></div>
+  </div>
+  <div class="roi"><span>${state.period} 天收益率</span><b class="${tone(m.roi)}">${percent(m.roi)}</b><span class="warning-text">${lag(m)}</span></div>
+  ${makePlot(m,true)}
+  <div class="bottom-line"><span>最大回撤 <b>${fmt(m.mdd)}%</b></span><button class="link" data-open="${row.id}">查看详情 →</button></div>`;
+}
+function overview() {
+  const total=rows.reduce((s,r)=>s+r.amount,0);
+  const part=rows.slice(0,3).reduce((s,r)=>s+r.amount,0);
+  const bars=rows.map(r=>`<button class="bar" data-select="${r.id}" title="${esc(r.name)} · ${fmt(r.amount)} USDT" aria-pressed="${state.selected===r.id}">
+    <span class="column" style="height:${r.amount/(rows[0].amount||1)*100}%"><b>${fmt(r.amount/10000,1)}</b></span>
+    <span class="bar-name">${esc(r.name)}</span><span class="bar-num">#${r.rank}</span>
+  </button>`).join('');
+  return `<section class="panel overview"><div class="summary">
+    <div class="eyebrow"><i></i>${markets[state.market]} · 规模前十</div>
+    <div class="headline"><div><h1>${scales[state.scale]}合计</h1><div class="big">${fmt(total/10000)}<small>万 USDT</small></div></div>
+    <div class="share">前三占比 <strong>${total?fmt(part/total*100,1)+'%':'—'}</strong></div></div>
+    <div class="bars">${bars}</div>
+    <div class="bottom-line"><span><i class="key"></i>规模（万 USDT）</span><span>点击柱形查看收益曲线</span></div>
+  </div><aside id="focus"></aside></section>`;
+}
+function selectRow(id) {
+  const row=rows.find(r=>r.id===id) || rows[0];
+  state.selected=row.id;
+  document.querySelectorAll('[data-select]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.select===row.id));
+  $('#focus').innerHTML=focusPanel(row);
+  interactive(row.metrics.series);
+  updateUrl();
+}
+function table() {
+  const prior=board(previous);
+  const label=state.kind==='traders'?'带单员':'项目';
+  const title=page()==='monthly' ? state.month.replace('-',' 年 ')+' 月 · '+label+'规模榜' : label+'规模榜';
+  const desc=previous?'名次变化对比 '+previous.date:'首次记录';
+  const rowsHtml=rows.map(r=>{
+    const m=r.metrics;
+    return `<tr data-open="${r.id}">
+      <td><div class="rank"><span>${r.rank}</span>${rankChange(r,prior)}</div></td>
+      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}">${esc(r.name)}</button><div class="sub">${esc(types[r.type]||'其他')}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div></td>
+      <td class="amount"><b>${fmt(r.amount,0)}</b><div class="track"><i style="width:${r.amount/(rows[0].amount||1)*100}%"></i></div></td>
+      <td class="trend">${makePlot(m)}${lag(m)?`<small class="warning-text">${lag(m)}</small>`:''}</td>
+      <td class="${tone(m.roi)}"><b>${percent(m.roi)}</b></td>
+      <td>${fmt(m.mdd)}%</td>
+      <td class="${tone(m.pnl)}">${signed(m.pnl,0)}</td>
+      <td class="${tone(m.copierPnl)}">${signed(m.copierPnl,0)}</td>
+      <td class="chevron">›</td>
+    </tr>`;
+  }).join('');
+  return `<section class="panel ranking">
+    <div class="section-head"><div><h2>${title}</h2>
+      <p>${desc} · ${state.kind==='traders'?'每人取规模最大的项目':'保留同一带单员的多个项目'} · 金额单位 USDT</p></div>
+      <button class="outline" id="download"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>导出 CSV</button>
+    </div>
+    <div class="scroll"><table class="leaders">
+      <thead><tr><th>排名</th><th>带单员 / 跟单人数</th><th>${scales[state.scale]} ↓</th><th>收益走势</th><th>${state.period} 天收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th></th></tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table></div>
+    <div class="fine">点击行查看全部周期和币安原页。规模与人数取自快照时点，业绩按币安 ${state.period} 天口径显示。</div>
+  </section>`;
+}
+const histories=new Map();
+async function loadHistory(row,element) {
+  const monthly=page()==='monthly';
+  const key=monthly?'monthly':snap.date.slice(0,7);
+  if (!histories.has(key)) histories.set(key,await get('history/'+key));
+  if (!element.isConnected) return;
+  const points=histories.get(key).filter(p=>p.date<=snap.date).reverse();
+  const body=points.map(point=>{
+    const market=point[state.market];
+    const ids=market.boards[state.scale][state.kind];
+    const i=ids.findIndex(id=>sameLeader(row,{id,...market.profiles[id]}));
+    const p=market.profiles[ids[i]];
+    return `<tr><td><button class="link" data-snapshot="${point.date}" data-id="${ids[i]||''}">${point.date}</button></td>
+      <td>${p?'第 '+(i+1)+' 名':'未上榜'}</td><td>${fmt(p?.[state.scale])}</td><td>${fmt(p?.count,0)}</td></tr>`;
+  }).join('');
+  element.innerHTML=`<h3>${monthly?'历月':'当月每日'}上榜记录 <small>截至 ${snap.date}</small></h3>
+    <div class="scroll"><table><thead><tr><th>快照日期</th><th>名次</th><th>${scales[state.scale]}</th><th>跟单人数</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function showProfile(id) {
+  const row=rows.find(r=>r.id===id);
+  const modal=$('#profile');
+  const fields=[['跟单者总资产',fmt(row.copyAum)],['项目总资产 AUM',fmt(row.aum)],['跟单人数',fmt(row.count,0)+' / '+fmt(row.capacity,0)]];
+  modal.innerHTML=`<div class="section-head"><div><div class="eyebrow">${markets[state.market]} · ${esc(types[row.type]||'其他')} · 第 ${row.rank} 名</div><h2 id="profile-name">${esc(row.name)}</h2></div>
+    <button aria-label="关闭" id="close">×</button></div>
+    <div class="stats">${fields.map(([label,value])=>`<div>${label}<b>${value}</b></div>`).join('')}</div>
+    <div class="scroll"><table><thead><tr><th>周期</th><th>收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th>走势</th></tr></thead>
+      <tbody>${periods.map(n=>{
+        const m=row.windows[n];
+        return `<tr class="${state.period===n?'active':''}"><td>${n} 天</td><td class="${tone(m.roi)}">${percent(m.roi)}</td><td>${fmt(m.mdd)}%</td><td class="${tone(m.pnl)}">${signed(m.pnl)}</td><td class="${tone(m.copierPnl)}">${signed(m.copierPnl)}</td><td>${makePlot(m)}</td></tr>`;
+      }).join('')}</tbody></table></div>
+    <div class="fine">快照 ${snap.date} · 金额单位 USDT · 项目 ID ${row.id} <span class="warning-text">${lag(row.metrics)}</span></div>
+    <div id="history"></div>
+    <div class="modal-foot"><button class="link" data-chart="${row.id}">在主图查看曲线 ↑</button>${external(official(row.id),'币安项目详情')}</div>`;
+  modal.showModal();
+  if (!local) {
+    const element=$('#history');
+    loadHistory(row,element).catch(()=>{element.textContent='暂时无法读取上榜记录';});
+  }
+  $('#close').onclick=()=>modal.close();
+}
+function download() {
+  const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','类型','币安项目','跟单者总资产(USDT)','项目总资产(USDT)','跟单人数','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)']];
+  for (const r of rows) {
+    const m=r.metrics;
+    csv.push([snap.date,markets[state.market],kinds[state.kind],scales[state.scale],r.rank,r.name,types[r.type],official(r.id),r.copyAum,r.aum,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl]);
+  }
+  const encode=v=>'"'+(typeof v==='string' && /^[\s]*[=+\-@]/.test(v)?"'":'')+String(v??'').replaceAll('"','""')+'"';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+csv.map(line=>line.map(encode).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download=[snap.date,state.market,state.kind,state.scale,state.period+'D'].join('_')+'.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+function about() {
+  return `<section class="panel about">
+    <div class="eyebrow"><i></i>数据与更新</div><h1>数据口径</h1>
+    <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每日 21:17 采集，23:17 补查，GitHub 调度可能延迟。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
+    <h3>规模和名次</h3><p>合约、现货分别排名。默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。按规模从高到低，保留满员项目，关闭智能筛选。前三占比为榜内前三名规模之和除以前十合计。</p>
+    <p>带单员榜按币安披露的项目关联去重，每人只计该市场下规模最大的项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。切换规模口径会重新取前十。</p>
+    <h3>周期和历史</h3><p>规模与人数为采集时点值。收益率、最大回撤、带单及跟单者盈亏取自币安的 7、30、90、180、365 天窗口。曲线来自各期 ROI 序列；项目可能不满一个完整周期，个别序列会滞后。缺失值显示为 “—”。</p>
+    <p>北京时间每个自然日保留最后一份完整快照。月榜使用当月最后一个有记录的日期，月内持续更新。日榜对比上一采集日，月榜对比上一归档月。“新进”仅代表上期未进前十。缺少记录的日期不作推算。</p>
+    <h3>来源与文件</h3><div class="links">${external(source,'币安合约')}${external(source+'/spot','币安现货')}${external(repo+'/actions/workflows/pages.yml','更新日志')}${external(repo+'/tree/main/docs/data/months','月榜 JSON')}</div>
+    <p>本站为独立数据观察项目，不代表币安。跟单交易可能造成本金损失，历史排名不构成投资建议。</p>
+  </section>`;
+}
+function controls(monthly) {
+  const monthDays=index.days.filter(d=>d.startsWith(state.month));
+  const dates=Object.fromEntries(Object.keys(index.months).reverse().map(m=>[m,m.replace('-',' 年 ')+' 月']));
+  const pending=state.month===today().slice(0,7);
+  return (monthly?`<div class="month-head">
+    <select id="month" aria-label="归档月份">${options(dates,state.month)}</select>
+    <strong>${pending?'本月更新中':'历史归档'}</strong>
+    <span>取 ${snap.date} 榜单 · 当月已记录 ${monthDays.length} 天</span>
+    <button class="link" id="go-day">查看当日 →</button>
+  </div>`:'')+`<div class="filters">
+    ${segment('market',markets,state.market)}
+    <select id="kind" aria-label="榜单类型">${options(kinds,state.kind)}</select>
+    <select id="scale" aria-label="排名指标">${options(scales,state.scale)}</select>
+    <div class="periods"><span>业绩周期</span>${segment('period',Object.fromEntries(periods.map(n=>[n,n+'天'])),state.period)}</div>
+  </div>`;
+}
+function showError(error) {
+  console.error(error);
+  $('#content').innerHTML='<section class="panel about">无法加载完整榜单。<button class="link" id="retry">重新加载</button></section>';
+  $('#retry').onclick=()=>location.reload();
+}
+async function render() {
+  const token=++serial;
+  const current=page(),monthly=current==='monthly';
+  for (const link of document.querySelectorAll('nav a')) {
+    if (link.hash==='#'+current) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  const date=monthly?index.months[state.month]:current==='about'?index.latest:state.date;
+  const dates=monthly?Object.values(index.months):index.days;
+  const oldDate=dates[dates.indexOf(date)-1];
+  const [data,prior]=await Promise.all([day(date),day(oldDate)]);
+  if (token!==serial) return;
+  snap=data; previous=prior;
+  const overdue=Date.now()-Date.parse(latest.capturedAt)>36*3600000;
+  const historical=date!==index.latest;
+  const dateOptions=Object.fromEntries(index.days.slice().reverse().map(d=>[d,d]));
+  $('#asof').innerHTML=`<i class="dot ${overdue||historical?'amber':''}"></i>
+    <span>${local?'离线':historical?'复盘':'截至'}</span>
+    ${current==='daily'&&!local?`<select id="date" aria-label="选择快照日期">${options(dateOptions,date)}</select>`:`<strong>${date}</strong>`}
+    ${historical?'<button class="link" id="latest">最新</button>':''}`;
+  $('#warning').textContent=overdue?'最新快照已超过 36 小时，请查看更新日志。':'';
+  if (current==='about') {
+    $('#content').innerHTML=about();
+    return;
+  }
+  rows=board(snap);
+  if (!rows.some(r=>r.id===state.selected)) state.selected=rows[0].id;
+  $('#content').innerHTML=controls(monthly)+overview()+table()+`<div class="stamp">采集于 ${china(snap.capturedAt)}（北京时间） · <a href="#about">数据口径</a></div>`;
+  selectRow(state.selected);
+}
+const redraw=()=>render().catch(showError);
+function navigate() {
+  $('#profile').close();
+  window.scrollTo(0,0);
+  redraw();
+}
+document.addEventListener('change',e=>{
+  if (!['scale','kind','date','month'].includes(e.target.id)) return;
+  state[e.target.id]=e.target.value;
+  state.selected=null;
+  redraw();
+});
+document.addEventListener('click',e=>{
+  const el=e.target.closest('button,[data-open]');
+  if (!el) return;
+  const d=el.dataset;
+  if (d.key) {
+    const prev=state[d.key];
+    state[d.key]=d.key==='period'?Number(d.value):d.value;
+    if (prev===state[d.key]) return;
+    if (d.key==='market') state.selected=null;
+    redraw();
+  } else if (d.select) selectRow(d.select);
+  else if (d.step) selectRow(rows[(rows.findIndex(r=>r.id===state.selected)+Number(d.step)+rows.length)%rows.length].id);
+  else if (d.open) showProfile(d.open);
+  else if (d.chart) {
+    $('#profile').close(); selectRow(d.chart);
+    $('#focus').scrollIntoView({block:'center',behavior:'smooth'});
+  } else if (d.snapshot) {
+    state.selected=d.id;
+    if (page()==='monthly') state.month=d.snapshot.slice(0,7);
+    else state.date=d.snapshot;
+    navigate();
+  } else if (el.id==='download') download();
+  else if (el.id==='go-day'||el.id==='latest') {
+    state.date=el.id==='latest'?index.latest:snap.date;
+    if (el.id==='latest') state.month=index.latest.slice(0,7);
+    state.selected=null;
+    if (page()==='daily') navigate();
+    else location.hash='daily';
+  }
+});
+$('#profile').onclick=e=>{if(e.target===$('#profile') && !e.target.closest('.section-head')) {
+  const b=e.target.getBoundingClientRect();
+  if (e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom) e.target.close();
+}};
+async function start() {
+  if (local) $('#offline').remove();
+  index=local?{days:[local.date],latest:local.date,months:{[local.date.slice(0,7)]:local.date}}:await get('index');
+  if (!index.days.includes(state.date)) state.date=index.latest;
+  if (!Object.hasOwn(index.months,state.month)) state.month=state.date.slice(0,7);
+  latest=await day(index.latest);
+  window.addEventListener('hashchange',navigate);
+  await render();
+}
+start().catch(showError);

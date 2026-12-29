@@ -1,4 +1,4 @@
-import { mkdir, writeFile, rename } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
@@ -82,7 +82,12 @@ async function collect(market) {
   return {profiles,boards};
 }
 
-if (process.argv.includes('--if-missing') && existsSync(path)) {
+async function hasEveningSnapshot() {
+  if (!existsSync(path)) return false;
+  const current = validate(JSON.parse(await readFile(path,'utf8')));
+  return current.date===date && Date.parse(current.capturedAt)>=Date.parse(date+'T21:17:00+08:00');
+}
+if (process.argv.includes('--if-missing') && await hasEveningSnapshot()) {
   console.log('已有当日记录',date);
 } else {
   const snapshot = {date};
