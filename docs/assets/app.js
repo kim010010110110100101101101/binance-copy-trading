@@ -61,7 +61,8 @@ const tone = v => v>0?'pos':v<0?'neg':'';
 const china = ms => new Date(+new Date(ms)+28800000).toISOString().slice(0,16).replace('T',' ');
 const today = () => china(Date.now()).slice(0,10);
 const external = (url,label)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
-const official = id => source+'/lead-details/'+id+'?timeRange='+state.period+'D';
+const activePeriod = () => page()==='style'?90:state.period;
+const official = id => source+'/lead-details/'+id+'?timeRange='+activePeriod()+'D';
 const options = (obj,current) => Object.entries(obj).map(([key,label])=>`<option value="${esc(key)}" ${String(current)===key?'selected':''}>${esc(label)}</option>`).join('');
 const segment = (key,obj,selected)=>`<div class="segment ${key}">${Object.entries(obj).map(([val,text])=>`<button data-key="${key}" data-value="${val}" aria-pressed="${String(selected)===val}">${text}</button>`).join('')}</div>`;
 const page = () => ['#daily','#style','#monthly','#about'].includes(location.hash) ? location.hash.slice(1) : 'daily';
@@ -95,6 +96,7 @@ function updateUrl() {
   const params = new URLSearchParams();
   const defaults = {kind:'traders',scale:'copyAum',period:30,date:index.latest,month:index.latest.slice(0,7),selected:rows?.[0]?.id};
   for (const [k,v] of Object.entries(state)) if (v && v!==defaults[k]) params.set(k==='selected'?'id':k,v);
+  if (page()==='style') params.delete('period');
   history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+'#'+page());
 }
 function board(data) {
@@ -102,7 +104,7 @@ function board(data) {
   const m = data.futures;
   return m.boards[state.scale][state.kind].map((id,i)=>{
     const p=m.profiles[id];
-    return {...p,id,rank:i+1,amount:p[state.scale],metrics:p.windows[state.period]};
+    return {...p,id,rank:i+1,amount:p[state.scale],metrics:p.windows[activePeriod()]};
   });
 }
 function sameLeader(row,p) {
@@ -265,9 +267,9 @@ function showProfile(id) {
     <button aria-label="关闭" id="close">×</button></div>
     <div class="stats">${fields.map(([label,value])=>`<div>${label}<b>${value}</b></div>`).join('')}</div>
     <div class="scroll"><table><thead><tr><th>周期</th><th>收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th>走势</th></tr></thead>
-      <tbody>${periods.map(n=>{
+      <tbody>${(page()==='style'?[90]:periods).map(n=>{
         const m=row.windows[n];
-        return `<tr class="${state.period===n?'active':''}"><td>${n} 天</td><td class="${tone(m.roi)}">${percent(m.roi)}</td><td>${fmt(m.mdd)}%</td><td class="${tone(m.pnl)}">${signed(m.pnl)}</td><td class="${tone(m.copierPnl)}">${signed(m.copierPnl)}</td><td>${makePlot(m)}</td></tr>`;
+        return `<tr class="${activePeriod()===n?'active':''}"><td>${n} 天</td><td class="${tone(m.roi)}">${percent(m.roi)}</td><td>${fmt(m.mdd)}%</td><td class="${tone(m.pnl)}">${signed(m.pnl)}</td><td class="${tone(m.copierPnl)}">${signed(m.copierPnl)}</td><td>${makePlot(m)}</td></tr>`;
       }).join('')}</tbody></table></div>
     <div class="fine">快照 ${snap.date} · 金额单位 USDT · 项目 ID ${row.id} <span class="warning-text">${lag(row.metrics)}</span></div>
     ${page()!=='style'?`<div class="review-link"><button class="link" data-review="${row.id}">查看带单风格与交易分析 →</button></div>`:''}
@@ -301,10 +303,12 @@ function about() {
     <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每日 21:17 采集，23:17 补查，GitHub 调度可能延迟。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
     <h3>规模和名次</h3><p>仅统计合约带单项目。默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。按规模从高到低，保留满员项目，关闭智能筛选。前三占比为榜内前三名规模之和除以前十合计。</p>
     <p>带单员榜按币安披露的项目关联去重，每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。切换规模口径会重新取前十。</p>
-    <h3>风格点评</h3><p>周期观察使用币安同期盈利笔数、总笔数、交易量分布和榜单业绩。胜率按盈利笔数除以总笔数计算，0 笔留空。交易量占比不能代表持仓权重。“其他”合并前四个品种以外的交易量。项目存续不足一个周期时，频率按已运行天数向上取整估算。</p>
+    <h3>风格点评</h3><p>固定使用币安 90 天窗口的盈利笔数、总笔数、交易量分布和榜单业绩。胜率按盈利笔数除以总笔数计算，0 笔留空。交易量占比不能代表持仓权重。“其他”合并前四个品种以外的交易量。项目不足 90 天时，频率按已运行天数向上取整估算。</p>
     <p>日均至少 10 笔为交易密集，至少 1 笔为交易较频繁，不足 0.25 笔为交易稀疏，其余称为间歇交易。至少 10 笔且胜率达到 80% 标为高胜率，最大回撤达到 50% 标为深度回撤。以上均为本站描述标准。</p>
-    <p>从币安仓位历史首屏最多 100 条中，按平仓时间选取本期已全部平仓的记录，按仓位 ID 去重。一个仓位可含多笔成交，未平和部分平仓均不计。至少 5 个样本才归纳持仓习惯。持仓时长中位数不足 24 小时称持仓偏短，达到 24 小时称持仓偏长，多单或空单按个数占比达到 65% 称偏多或偏空。样本不代表全部交易，平仓盈亏与项目总盈亏口径不同。</p>
-    <p>“交易复盘”是带日期的独立点评。每日只更新观察与数据，复盘不随周期切换。未公开的信息不作推断，历史表现无法保证未来结果。</p>
+    <p>仓位历史最多读取 5 页共 500 条。按 UTC 日期筛选最近 90 天内全部平仓的记录，按仓位 ID 去重。一个仓位可含多笔成交，未平和部分平仓均不计。至少 5 个样本才归纳持仓习惯。持仓时长中位数不足 24 小时称持仓偏短，达到 24 小时称持仓偏长，多单或空单按个数占比达到 65% 称偏多或偏空。</p>
+    <p>样本净额是所选仓位平仓盈亏的代数和。开仓可早于窗口，平仓样本无法完整反映未平仓浮动盈亏、费用和资金进出，不能直接与币安项目总盈亏对账。剔除最大盈利仓的结果只用于衡量收益集中度。</p>
+    <p>收益路径使用币安 90 天累计收益率序列。将各点换算为 1 加累计收益率后，按峰值到后续低点的最大相对跌幅标出回撤区间，恢复日是此后首次达到原峰值的样本日。曲线与实时指标可能异步，回撤统计以币安披露为准。曲线日期按 UTC，个案成交按北京时间。</p>
+    <p>交易复盘采用文中注明日期的 90 天资料，独立于每日更新。相关性使用共同日期的相邻曲线点相对变化计算 Pearson 系数，不代表交易指令相同。未公开的信息不作推断，历史表现无法保证未来结果。</p>
     <h3>策略标记</h3><p>“马丁”表示人工确认，“疑似马丁”表示公开成交曾多次出现浮亏时放大仓位，尚无法确认交易规则。未标记表示没有标注。标签由人工维护，币安未提供策略认证。点名字可看依据或在本机修改。</p>
     <p>标签按合约项目 ID 匹配，复盘时也显示当前标记。每日更新不会改动${external(repo+'/blob/main/docs/'+manualPath,'共享名单')}。本机选择优先，选择“沿用共享名单”可恢复默认显示。</p>
     <h3>周期和历史</h3><p>规模与人数为采集时点值。收益率、最大回撤、带单及跟单者盈亏取自币安的 7、30、90、180、365 天窗口。曲线来自各期 ROI 序列。项目可能不满一个完整周期，个别序列会滞后。缺失值显示为 “—”。</p>
@@ -325,7 +329,7 @@ function controls(monthly) {
   </div>`:'')+`<div class="filters">
     <select id="kind" aria-label="榜单类型">${options(kinds,state.kind)}</select>
     <select id="scale" aria-label="排名指标">${options(scales,state.scale)}</select>
-    <div class="periods"><span>业绩周期</span>${segment('period',Object.fromEntries(periods.map(n=>[n,n+'天'])),state.period)}</div>
+    ${page()==='style'?'<span class="fixed-window">近 90 天 · 币安合约</span>':`<div class="periods"><span>业绩周期</span>${segment('period',Object.fromEntries(periods.map(n=>[n,n+'天'])),state.period)}</div>`}
   </div>`;
 }
 function showError(error) {
@@ -415,6 +419,7 @@ document.addEventListener('click',e=>{
     $('#profile').close();
     if (page()==='style') {
       state.selected=d.chart;
+      state.period=90;
       location.hash='daily';
       return;
     }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { idOk,periods } from '../scripts/core.mjs';
 import { orderStats,mixStats,sampleStats } from '../scripts/style-source.mjs';
 
@@ -30,21 +31,40 @@ test('按全部平仓时间归属窗口，去重并排除部分平仓、异常�
     {...trade,positionId:'c',opened:now-200*hour,closed:now-180*hour,closingPnl:12},
     {...trade,positionId:'d',status:'Partially Closed'},
     {...trade,positionId:'e',closed:now+1},
-    {...trade,positionId:'f',closed:now-9*hour}
+    {...trade,positionId:'f',closed:now-9*hour},
+    {...trade,positionId:'g',opened:Date.UTC(2026,8,1),closed:Date.UTC(2026,9,1)-1},
+    {...trade,positionId:'h',opened:Date.UTC(2026,8,29),closed:Date.UTC(2026,9,1),closingPnl:0}
   ]};
   const {limited,byPeriod:s}=sampleStats(data,now);
   assert(limited);
-  assert.equal(s[7].n,2);
-  assert.equal(s[7].medianMinutes,17*60);
-  assert.equal(s[7].long,1);
-  assert.equal(s[7].underDay,1);
-  assert.equal(s[7].largestLoss,11);
-  assert.equal(s[7].largestGain,42);
-  assert.equal(s[30].medianMinutes,20*60);
-  assert.equal(s[30].wins,2);
-  assert.equal(s[30].grossGains,54);
+  assert.deepEqual(Object.keys(s),['90']);
+  const stats=s[90];
+  assert.equal(stats.n,4);
+  assert.equal(stats.medianMinutes,25*60);
+  assert.equal(stats.long,3);
+  assert.equal(stats.underDay,2);
+  assert.equal(stats.largestLoss,11);
+  assert.equal(stats.largestGain,42);
+  assert.equal(stats.winMinutes,12*60);
+  assert.equal(stats.lossMinutes,30*60);
+  assert.equal(stats.wins,2);
+  assert.equal(stats.grossGains,54);
+  assert.equal(stats.longPnl,54);
+  assert.equal(stats.shortPnl,-11);
   assert.equal(sampleStats(null,now),null);
   assert.deepEqual(sampleStats({list:[],total:0},now).byPeriod,{});
+});
+
+test('回撤按净值相对跌幅选择峰谷，首次回到原高点视为修复',()=>{
+  const worst=runInNewContext(readFileSync('docs/assets/insights.js','utf8')+'\nworstDrawdown');
+  const calc=(...ys)=>worst(ys.map((y,i)=>[i*86400,y]));
+  assert.equal(calc(),null);
+  assert.equal(calc(100,100,200),null);
+  // 前段跌幅为 50%，后段虽下跌 60 个百分点，相对回撤只有 20%。
+  const a=calc(0,-50,-20,0,200,140);
+  assert.deepEqual({...a},{from:0,to:1,depth:0.5,recovery:3});
+  const b=calc(-10,100,-20,-5);
+  assert.deepEqual({...b},{from:1,to:2,depth:0.6,recovery:-1});
 });
 
 test('独立点评可在离线页读取，公开平仓分析仅保留汇总',()=>{
@@ -52,6 +72,9 @@ test('独立点评可在离线页读取，公开平仓分析仅保留汇总',()=
   const notes=read('docs/manual/reviews.json');
   for(const [id,note] of Object.entries(notes)) {
     assert(idOk(id) && note.title.trim() && note.text.trim());
+    assert.equal(note.period,90);
+    assert(note.watch.trim() && note.sections.length>=3);
+    for (const [heading,body] of note.sections) assert(heading.trim() && body.trim());
     assert.equal(new Date(note.date).toISOString().slice(0,10),note.date);
   }
   const offline=readFileSync('docs/offline.html','utf8');
@@ -62,8 +85,9 @@ test('独立点评可在离线页读取，公开平仓分析仅保留汇总',()=
     for (const days of periods) {
       const stats=p.positions?.byPeriod[days];
       if (!stats) continue;
-      assert(stats.n>0 && stats.n<=100 && stats.long<=stats.n);
+      assert(stats.n>0 && stats.n<=500 && stats.long<=stats.n);
       assert(stats.wins+stats.losses<=stats.n);
+      if (stats.longPnl!=null) assert(Math.abs(stats.longPnl+stats.shortPnl-stats.grossGains+stats.grossLosses)<0.001);
     }
   }
 });

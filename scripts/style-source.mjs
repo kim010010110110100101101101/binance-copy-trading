@@ -1,10 +1,11 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import { periods } from './core.mjs';
+const days = 90;
 
 const root = 'https://www.binance.com/bapi/futures/v1/';
 const detail = 'public/future/copy-trade/lead-portfolio/performance';
 const history = 'friendly/future/copy-trade/lead-portfolio/position-history';
 const pageSize = 100;
+const pageLimit = 5;
 
 export function orderStats(data, days) {
   if (data?.timeRange !== days+'D') return null;
@@ -26,33 +27,41 @@ export function mixStats(data, days) {
 // Only retain summaries. A closed position can include many partial fills.
 export function sampleStats(data, now) {
   if (!Array.isArray(data?.list)) return null;
+  const firstDay=(Math.floor(now/86400000)-days+1)*86400000;
   const positions=new Map();
   for (const p of data.list) {
     if (p.status!=='All Closed'||!p.positionId||!['Long','Short'].includes(p.side) ||
         !Number.isSafeInteger(p.opened)||!Number.isSafeInteger(p.closed)||
-        p.opened<=0||p.closed<p.opened||p.closed>now||!Number.isFinite(p.closingPnl)) continue;
+        p.opened<=0||p.closed<p.opened||p.closed<firstDay||p.closed>now||!Number.isFinite(p.closingPnl)) continue;
     positions.set(p.positionId,p);
   }
   const byPeriod={};
-  for (const days of periods) {
-    const list=[...positions.values()].filter(p=>p.closed>now-days*86400000);
-    if (!list.length) continue;
-    const times=list.map(p=>p.closed-p.opened).sort((a,b)=>a-b);
+  if (positions.size) {
+    const list=[...positions.values()];
     const n=list.length;
+    const median=items=>{
+      if (!items.length) return null;
+      const times=items.map(p=>p.closed-p.opened).sort((a,b)=>a-b);
+      return Math.round((times[Math.floor((times.length-1)/2)]+times[Math.floor(times.length/2)])/120000);
+    };
     const pnl=list.map(p=>p.closingPnl);
     const gains=pnl.filter(v=>v>0),losses=pnl.filter(v=>v<0);
     const sum=xs=>xs.reduce((s,x)=>s+x,0);
     byPeriod[days]={
       n,long:list.filter(p=>p.side==='Long').length,
-      medianMinutes:Math.round((times[Math.floor((n-1)/2)]+times[Math.floor(n/2)])/120000),
-      underDay:times.filter(t=>t<86400000).length,
+      medianMinutes:median(list),
+      winMinutes:median(list.filter(p=>p.closingPnl>0)),
+      lossMinutes:median(list.filter(p=>p.closingPnl<0)),
+      longPnl:+sum(list.filter(p=>p.side==='Long').map(p=>p.closingPnl)).toFixed(4),
+      shortPnl:+sum(list.filter(p=>p.side==='Short').map(p=>p.closingPnl)).toFixed(4),
+      underDay:list.filter(p=>p.closed-p.opened<86400000).length,
       wins:gains.length, losses:losses.length,
       grossGains:+sum(gains).toFixed(4),grossLosses:+(-sum(losses)).toFixed(4),
       largestGain:Math.max(0,...pnl),largestLoss:-Math.min(0,...pnl),
       firstClose:Math.min(...list.map(p=>p.closed)),lastClose:Math.max(...list.map(p=>p.closed))
     };
   }
-  return {limited:data.total>data.list.length||data.list.length===pageSize,byPeriod};
+  return {limited:data.total>data.list.length||data.incomplete===true,byPeriod};
 }
 
 async function optional(path,body) {
@@ -79,13 +88,21 @@ export async function collectStyle(profiles) {
   const tasks=[];
   for (const [id,p] of Object.entries(profiles)) {
     tasks.push(async()=>{
-      const result=await optional(history,{portfolioId:id,pageNumber:1,pageSize});
-      if (result.stop) stopped=true;
-      p.positions=sampleStats(result.data,Date.now());
-      if (!p.positions) misses++;
+      const data={total:0,list:[]};
+      for (let pageNumber=1;pageNumber<=pageLimit;pageNumber++) {
+        if (stopped || Date.now()>=deadline) { data.incomplete=true; break; }
+        const result=await optional(history,{portfolioId:id,pageNumber,pageSize});
+        if (result.stop) stopped=true;
+        if (!Array.isArray(result.data?.list)) { misses++; data.incomplete=true; break; }
+        data.total=result.data.total;
+        data.list.push(...result.data.list);
+        if (data.list.length>=data.total || !result.data.list.length) break;
+        await wait(160);
+      }
+      p.positions=data.incomplete && !data.list.length ? null : sampleStats(data,Date.now());
     });
   }
-  for (const days of periods) for (const [id,p] of Object.entries(profiles)) {
+  for (const [id,p] of Object.entries(profiles)) {
     const query='?portfolioId='+id+'&timeRange='+days+'D';
     const window=p.windows[days];
     for (const [suffix,key,parse] of [['','orders',orderStats],['/coin','mix',mixStats]]) {
