@@ -2,10 +2,10 @@ import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import { markets, periods, scales, chinaDay, metrics, topTen, validate, idOk } from './core.mjs';
+import { periods, scales, chinaDay, metrics, topTen, validate, idOk } from './core.mjs';
 
 const root = 'https://www.binance.com/bapi/futures/v1/friendly/future/';
-const endpoints = {futures:'copy-trade/home-page/query-list', spot:'spot-copy-trade/common/home-page-list'};
+const leaderboard = 'copy-trade/home-page/query-list';
 const date = chinaDay(Date.now());
 const path = 'docs/data/days/' + date + '.json';
 
@@ -28,13 +28,13 @@ async function request(endpoint, body) {
   }
 }
 
-async function collect(market) {
+async function collectFutures() {
   const links = new Map();
   const profiles = {};
   const boards = {};
   for (const [scale,dataType] of Object.entries(scales)) {
     const query = async days => {
-      const {list} = await request(endpoints[market],{
+      const {list} = await request(leaderboard,{
         pageNumber:1,pageSize:20,timeRange:days+'D',dataType,order:'DESC',
         portfolioType:'ALL',useAiRecommended:false,favoriteOnly:false,hideFull:false,nickname:'',userAsset:0
       });
@@ -47,9 +47,10 @@ async function collect(market) {
     for (const {leadPortfolioId:id} of list) {
       assert(idOk(id));
       if (!links.has(id)) {
+        // 币安合约详情使用共用关联接口，仅保留合约项目 ID。
         const related = await request('spot-copy-trade/common/spot-futures-last-lead?portfolioId='+id);
         const family = Object.entries(related)
-          .filter(([key,v])=>key.startsWith(market) && key.endsWith('LPId') && v)
+          .filter(([key,v])=>key.startsWith('futures') && key.endsWith('LPId') && v)
           .map(([,v])=>v).sort();
         assert(family.includes(id) && family.every(idOk), '币安关联项目不完整 '+id);
         for (const key of family) links.set(key,family);
@@ -77,7 +78,7 @@ async function collect(market) {
         }
       }
     }
-    console.log(market,scale,board.traders.map(id=>profiles[id].name).join(' | '));
+    console.log('futures',scale,board.traders.map(id=>profiles[id].name).join(' | '));
   }
   return {profiles,boards};
 }
@@ -90,8 +91,7 @@ async function hasEveningSnapshot() {
 if (process.argv.includes('--if-missing') && await hasEveningSnapshot()) {
   console.log('已有当日记录',date);
 } else {
-  const snapshot = {date};
-  for (const market of markets) snapshot[market] = await collect(market);
+  const snapshot = {date, futures:await collectFutures()};
   snapshot.capturedAt = new Date().toISOString();
   validate(snapshot);
   await mkdir('docs/data/days',{recursive:true});

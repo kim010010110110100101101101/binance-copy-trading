@@ -34,7 +34,8 @@ test('缺失值与零区分，金额和百分比沿用币安数值',()=>{
 
 test('实时快照严格校验，拒绝部分成功',()=>{
   const data=validate(read('days/'+index.latest));
-  const p=Object.values(data.spot.profiles)[0];
+  assert.throws(()=>validate({...data,spot:{}}),/仅接受合约快照/);
+  const p=Object.values(data.futures.profiles)[0];
   delete p.windows[365];
   assert.throws(()=>validate(data));
 });
@@ -44,8 +45,9 @@ test('月榜与日榜一致，保留未截断的项目 ID',()=>{
     const summary = read('months/'+month);
     const snap = read('days/'+date);
     assert.equal(summary.date,date);
-    for (const market of ['futures','spot']) for (const scale of ['aum','copyAum']) {
-      assert.deepEqual(summary[market][scale].map(row=>row.id),snap[market].boards[scale].traders);
+    assert(!('spot' in summary));
+    for (const scale of ['aum','copyAum']) {
+      assert.deepEqual(summary.futures[scale].map(row=>row.id),snap.futures.boards[scale].traders);
     }
   }
 });
@@ -59,12 +61,11 @@ test('个人历史索引与原始榜单的数据和月份对齐',()=>{
     assert.deepEqual(days.map(p=>p.date),index.days.filter(day=>day.startsWith(month)));
     assert.deepEqual(days.at(-1),entry);
     const source=read('days/'+entry.date);
-    for (const market of ['futures','spot']) {
-      assert.deepEqual(entry[market].boards,source[market].boards);
-      for (const [id,p] of Object.entries(entry[market].profiles)) {
-        const {links,count,copyAum,aum}=source[market].profiles[id];
-        assert.deepEqual(p,{links,count,copyAum,aum});
-      }
+    assert(days.every(day=>day.futures && !('spot' in day)));
+    assert.deepEqual(entry.futures.boards,source.futures.boards);
+    for (const [id,p] of Object.entries(entry.futures.profiles)) {
+      const {links,count,copyAum,aum}=source.futures.profiles[id];
+      assert.deepEqual(p,{links,count,copyAum,aum});
     }
   }
 });

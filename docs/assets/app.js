@@ -2,7 +2,6 @@
 const $ = selector => document.querySelector(selector);
 const esc = text => String(text).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const periods = [7,30,90,180,365];
-const markets = {futures:'合约',spot:'现货'};
 const scales = {copyAum:'跟单者总资产',aum:'项目总资产 AUM'};
 const kinds = {traders:'带单员榜',projects:'项目榜'};
 const types = {PRIVATE:'私域',PUBLIC:'公域',SIGNAL:'信号'};
@@ -23,7 +22,7 @@ const page = () => ['#daily','#monthly','#about'].includes(location.hash) ? loca
 const qs = new URLSearchParams(location.search);
 const opt = (key,values) => values.find(v=>String(v)===qs.get(key)) ?? values[0];
 const state = {
-  market:opt('market',Object.keys(markets)), kind:opt('kind',Object.keys(kinds)),
+  kind:opt('kind',Object.keys(kinds)),
   scale:opt('scale',Object.keys(scales)), period:opt('period',[30,...periods]),
   date:qs.get('date'), month:qs.get('month'), selected:qs.get('id')
 };
@@ -48,13 +47,13 @@ async function day(date) {
 function updateUrl() {
   if (local) return;
   const params = new URLSearchParams();
-  const defaults = {market:'futures',kind:'traders',scale:'copyAum',period:30,date:index.latest,month:index.latest.slice(0,7),selected:rows?.[0]?.id};
+  const defaults = {kind:'traders',scale:'copyAum',period:30,date:index.latest,month:index.latest.slice(0,7),selected:rows?.[0]?.id};
   for (const [k,v] of Object.entries(state)) if (v && v!==defaults[k]) params.set(k==='selected'?'id':k,v);
   history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+'#'+page());
 }
 function board(data) {
   if (!data) return [];
-  const m = data[state.market];
+  const m = data.futures;
   return m.boards[state.scale][state.kind].map((id,i)=>{
     const p=m.profiles[id];
     return {...p,id,rank:i+1,amount:p[state.scale],metrics:p.windows[state.period]};
@@ -148,7 +147,7 @@ function overview() {
     <span class="bar-name">${esc(r.name)}</span><span class="bar-num">#${r.rank}</span>
   </button>`).join('');
   return `<section class="panel overview"><div class="summary">
-    <div class="eyebrow"><i></i>${markets[state.market]} · 规模前十</div>
+    <div class="eyebrow"><i></i>合约 · 规模前十</div>
     <div class="headline"><div><h1>${scales[state.scale]}合计</h1><div class="big">${fmt(total/10000)}<small>万 USDT</small></div></div>
     <div class="share">前三占比 <strong>${total?fmt(part/total*100,1)+'%':'—'}</strong></div></div>
     <div class="bars">${bars}</div>
@@ -202,7 +201,7 @@ async function loadHistory(row,element) {
   if (!element.isConnected) return;
   const points=histories.get(key).filter(p=>p.date<=snap.date).reverse();
   const body=points.map(point=>{
-    const market=point[state.market];
+    const market=point.futures;
     const ids=market.boards[state.scale][state.kind];
     const i=ids.findIndex(id=>sameLeader(row,{id,...market.profiles[id]}));
     const p=market.profiles[ids[i]];
@@ -216,7 +215,7 @@ function showProfile(id) {
   const row=rows.find(r=>r.id===id);
   const modal=$('#profile');
   const fields=[['跟单者总资产',fmt(row.copyAum)],['项目总资产 AUM',fmt(row.aum)],['跟单人数',fmt(row.count,0)+' / '+fmt(row.capacity,0)]];
-  modal.innerHTML=`<div class="section-head"><div><div class="eyebrow">${markets[state.market]} · ${esc(types[row.type]||'其他')} · 第 ${row.rank} 名</div><h2 id="profile-name">${esc(row.name)}</h2></div>
+  modal.innerHTML=`<div class="section-head"><div><div class="eyebrow">合约 · ${esc(types[row.type]||'其他')} · 第 ${row.rank} 名</div><h2 id="profile-name">${esc(row.name)}</h2></div>
     <button aria-label="关闭" id="close">×</button></div>
     <div class="stats">${fields.map(([label,value])=>`<div>${label}<b>${value}</b></div>`).join('')}</div>
     <div class="scroll"><table><thead><tr><th>周期</th><th>收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th>走势</th></tr></thead>
@@ -238,12 +237,12 @@ function download() {
   const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','类型','币安项目','跟单者总资产(USDT)','项目总资产(USDT)','跟单人数','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)']];
   for (const r of rows) {
     const m=r.metrics;
-    csv.push([snap.date,markets[state.market],kinds[state.kind],scales[state.scale],r.rank,r.name,types[r.type],official(r.id),r.copyAum,r.aum,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl]);
+    csv.push([snap.date,'合约',kinds[state.kind],scales[state.scale],r.rank,r.name,types[r.type],official(r.id),r.copyAum,r.aum,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl]);
   }
   const encode=v=>'"'+(typeof v==='string' && /^[\s]*[=+\-@]/.test(v)?"'":'')+String(v??'').replaceAll('"','""')+'"';
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff'+csv.map(line=>line.map(encode).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  a.download=[snap.date,state.market,state.kind,state.scale,state.period+'D'].join('_')+'.csv';
+  a.download=[snap.date,'futures',state.kind,state.scale,state.period+'D'].join('_')+'.csv';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
@@ -252,11 +251,11 @@ function about() {
   return `<section class="panel about">
     <div class="eyebrow"><i></i>数据与更新</div><h1>数据口径</h1>
     <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每日 21:17 采集，23:17 补查，GitHub 调度可能延迟。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
-    <h3>规模和名次</h3><p>合约、现货分别排名。默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。按规模从高到低，保留满员项目，关闭智能筛选。前三占比为榜内前三名规模之和除以前十合计。</p>
-    <p>带单员榜按币安披露的项目关联去重，每人只计该市场下规模最大的项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。切换规模口径会重新取前十。</p>
+    <h3>规模和名次</h3><p>仅统计合约带单项目。默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。按规模从高到低，保留满员项目，关闭智能筛选。前三占比为榜内前三名规模之和除以前十合计。</p>
+    <p>带单员榜按币安披露的项目关联去重，每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。切换规模口径会重新取前十。</p>
     <h3>周期和历史</h3><p>规模与人数为采集时点值。收益率、最大回撤、带单及跟单者盈亏取自币安的 7、30、90、180、365 天窗口。曲线来自各期 ROI 序列；项目可能不满一个完整周期，个别序列会滞后。缺失值显示为 “—”。</p>
     <p>北京时间每个自然日保留最后一份完整快照。月榜使用当月最后一个有记录的日期，月内持续更新。日榜对比上一采集日，月榜对比上一归档月。“新进”仅代表上期未进前十。缺少记录的日期不作推算。</p>
-    <h3>来源与文件</h3><div class="links">${external(source,'币安合约')}${external(source+'/spot','币安现货')}${external(repo+'/actions/workflows/pages.yml','更新日志')}${external(repo+'/tree/main/docs/data/months','月榜 JSON')}</div>
+    <h3>来源与文件</h3><div class="links">${external(source,'币安合约')}${external(repo+'/actions/workflows/pages.yml','更新日志')}${external(repo+'/tree/main/docs/data/months','月榜 JSON')}</div>
     <p>本站为独立数据观察项目，不代表币安。跟单交易可能造成本金损失，历史排名不构成投资建议。</p>
   </section>`;
 }
@@ -270,7 +269,6 @@ function controls(monthly) {
     <span>取 ${snap.date} 榜单 · 当月已记录 ${monthDays.length} 天</span>
     <button class="link" id="go-day">查看当日 →</button>
   </div>`:'')+`<div class="filters">
-    ${segment('market',markets,state.market)}
     <select id="kind" aria-label="榜单类型">${options(kinds,state.kind)}</select>
     <select id="scale" aria-label="排名指标">${options(scales,state.scale)}</select>
     <div class="periods"><span>业绩周期</span>${segment('period',Object.fromEntries(periods.map(n=>[n,n+'天'])),state.period)}</div>
@@ -331,7 +329,6 @@ document.addEventListener('click',e=>{
     const prev=state[d.key];
     state[d.key]=d.key==='period'?Number(d.value):d.value;
     if (prev===state[d.key]) return;
-    if (d.key==='market') state.selected=null;
     redraw();
   } else if (d.select) selectRow(d.select);
   else if (d.step) selectRow(rows[(rows.findIndex(r=>r.id===state.selected)+Number(d.step)+rows.length)%rows.length].id);

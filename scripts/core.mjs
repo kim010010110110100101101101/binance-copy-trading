@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 
-export const markets = ['futures','spot'];
 export const scales = {copyAum:'COPY_AUM', aum:'AUM'};
 export const periods = [30,7,90,180,365];
 export const chinaDay = time => new Date(new Date(time).getTime()+8*3600000).toISOString().slice(0,10);
@@ -44,29 +43,28 @@ export function metrics(row, days) {
 
 export function validate(snapshot) {
   assert.equal(snapshot.date,chinaDay(snapshot.capturedAt));
-  for (const market of markets) {
-    const {boards,profiles} = snapshot[market];
-    for (const scale of Object.keys(scales)) {
-      for (const kind of ['traders','projects']) {
-        const ids = boards[scale][kind];
-        assert.equal(ids.length,10);
-        assert.equal(new Set(ids).size,10);
-        const seen = new Set();
-        let previous = Infinity;
-        for (const id of ids) {
-          const p = profiles[id];
-          assert(idOk(id) && p.name?.trim() && p.links.includes(id) && p.links.every(idOk));
-          assert(Number.isFinite(p[scale]) && p[scale] >= 0 && p[scale] <= previous);
-          previous = p[scale];
-          if (kind === 'traders') {
-            assert(!p.links.some(k=>seen.has(k)), '重复带单员');
-            p.links.forEach(k=>seen.add(k));
-          }
-          assert(Number.isSafeInteger(p.count) && p.count >= 0);
-          for (const days of periods) {
-            const m = p.windows[days];
-            assert(m && ['roi','pnl','mdd'].every(k=>Number.isFinite(m[k])) && Array.isArray(m.series), '业绩周期不全');
-          }
+  assert.deepEqual(Object.keys(snapshot).sort(),['capturedAt','date','futures'],'仅接受合约快照');
+  const {boards,profiles} = snapshot.futures;
+  for (const scale of Object.keys(scales)) {
+    for (const kind of ['traders','projects']) {
+      const ids = boards[scale][kind];
+      assert.equal(ids.length,10);
+      assert.equal(new Set(ids).size,10);
+      const seen = new Set();
+      let previous = Infinity;
+      for (const id of ids) {
+        const p = profiles[id];
+        assert(idOk(id) && p.name?.trim() && p.links.includes(id) && p.links.every(idOk));
+        assert(Number.isFinite(p[scale]) && p[scale] >= 0 && p[scale] <= previous);
+        previous = p[scale];
+        if (kind === 'traders') {
+          assert(!p.links.some(k=>seen.has(k)), '重复带单员');
+          p.links.forEach(k=>seen.add(k));
+        }
+        assert(Number.isSafeInteger(p.count) && p.count >= 0);
+        for (const days of periods) {
+          const m = p.windows[days];
+          assert(m && ['roi','pnl','mdd'].every(k=>Number.isFinite(m[k])) && Array.isArray(m.series), '业绩周期不全');
         }
       }
     }

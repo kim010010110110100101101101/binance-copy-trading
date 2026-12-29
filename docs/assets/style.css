@@ -35,8 +35,6 @@ main{min-height:calc(100vh - 190px)}
 .segment button{font-size:13px;font-weight:650;border-radius:9px;padding:7px 15px;color:#50667d}
 .segment button:hover{background:#f6faff}
 .segment [aria-pressed=true],.segment [aria-pressed=true]:hover{background:#112f4a;color:white;box-shadow:0 3px 7px #12314f30}
-.market{background:#dee8f0}
-.market button{font-size:14px;padding:7px 26px}
 .panel,dialog{background:#fff;border-radius:21px;border:1px solid var(--line);box-shadow:0 13px 36px #243b580a;color:var(--ink)}
 .overview{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);padding:26px 0}
 .summary,aside{min-width:0;padding:0 clamp(21px,2.35vw,35px)}
@@ -151,7 +149,7 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
   nav{gap:24px}
   .overview{grid-template-columns:minmax(0,1.35fr) minmax(315px,1fr)}
   .bar-name{display:none}.bar-num{display:block}
-  .segment button{padding-inline:10px}.market button{padding-inline:18px}
+  .segment button{padding-inline:10px}
   .filters{gap:8px}
   .periods>span{display:none}
   th,td{padding-inline:9px}
@@ -178,7 +176,7 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
 }
 @media(max-width:560px){
   .wrap{width:calc(100% - 26px)}
-  .brand{font-size:16px;gap:8px}
+  .brand{font-size:15px;gap:7px}
   .brand svg{width:34px;height:34px}
   .brand small{font-size:10px}
   .asof{font-size:11px;gap:6px}
@@ -198,8 +196,7 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
   .column b{font-size:10px;top:-19px;letter-spacing:-.04em}
   .bottom-line,.fine,.stamp{font-size:11px}
   .filters{gap:6px;justify-content:space-between}
-  .filters select{padding-left:6px;font-size:12px;max-width:40%;padding-right:2px}
-  .market button{padding:6px 11px;font-size:12px}
+  .filters select{flex:1;padding-left:10px;font-size:13px;padding-right:4px}
   .periods>span{display:none}
   .period{width:100%}
   .period button{flex:1;padding:6px 0;font-size:12px}
@@ -225,9 +222,10 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
   .modal-foot{font-size:12px}
 }
 @media(max-width:380px){
-  .filters .market button{padding:6px}
-  .filters select{font-size:11px}
+  .filters select{font-size:12px}
   .column b{font-size:9px}
   .brand small,.dot{display:none}
+  .brand{font-size:14px;gap:4px}
+  .brand svg{width:28px;height:28px}
   .big{font-size:27px}
 }
