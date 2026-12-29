@@ -8,6 +8,52 @@ const types = {PRIVATE:'私域',PUBLIC:'公域',SIGNAL:'信号'};
 const repo = 'https://github.com/kim010010110110100101101101/binance-copy-trading';
 const source = 'https://www.binance.com/zh-CN/copy-trading';
 const local = window.embedded;
+// The shared list is manually maintained outside docs/data. Only exact portfolio IDs match.
+const manualPath = 'manual/martingale.json';
+const tagKey = 'binance-copy-trading:martingale:';
+const tagChoices = {shared:'沿用共享名单',confirmed:'马丁',suspected:'疑似马丁',hidden:'不显示'};
+let manualTags = {}, tagsUnavailable = false;
+async function readSharedTags() {
+  if (local) return window.manualTags;
+  try {
+    const response=await fetch(manualPath,{cache:'no-cache'});
+    if (!response.ok) throw Error('HTTP '+response.status);
+    return await response.json();
+  } catch {
+    tagsUnavailable=true;
+    return {};
+  }
+}
+function localTag(id) {
+  try {
+    const key=localStorage.getItem(tagKey+id);
+    if (Object.hasOwn(tagChoices,key)) return key;
+  } catch { /* Storage may be disabled for local files. */ }
+  return 'shared';
+}
+function strategy(id) {
+  const key=localTag(id);
+  if (key==='hidden') return '';
+  return key==='shared' ? manualTags[id]?.label || '' : tagChoices[key];
+}
+function badge(id) {
+  const label=strategy(id);
+  if (!label) return '';
+  const who=localTag(id)==='shared'?'共享名单':'本机标记';
+  return `<span class="strategy ${label==='马丁'?'confirmed':''}" title="${who} · 手动标注，仅适用于该合约项目">${esc(label)}</span>`;
+}
+function tagEditor(id) {
+  const record=manualTags[id];
+  const shared=record ? `共享标记 · ${esc(record.label)} · ${esc(record.reviewed)}` :
+    tagsUnavailable?'共享名单暂不可用':'共享名单未标记';
+  return `<div class="tag-editor">
+    <div><span>${shared}</span>
+      <label>本机标记 <select id="strategy" data-id="${id}">${options(tagChoices,localTag(id))}</select></label>
+    </div>
+    ${record?.note?`<p>${esc(record.note)}${record.label==='疑似马丁'?' 仅观察到逆势加仓，尚未确认策略规则。':''}</p>`:''}
+    <small role="status" id="tag-status">本机选择仅保存在当前浏览器，按项目 ID 生效。</small>
+  </div>`;
+}
 const fmt = (value,n=2) => value == null ? '—' : value.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
 const signed = (v,n=2) => v!=null && Math.abs(v)<0.5*10**(-n)?fmt(0,n):(v>0?'+':'')+fmt(v,n);
 const percent = v => v==null?'—':signed(v)+'%';
@@ -132,7 +178,7 @@ function lag(m) {
 function focusPanel(row) {
   const m=row.metrics;
   return `<div class="focus-top">
-    <button data-open="${row.id}" class="person" title="查看带单详情"><strong>${esc(row.name)}</strong><span class="tag">${esc(types[row.type]||'其他')}</span></button>
+    <button data-open="${row.id}" class="person" title="查看带单详情"><strong>${esc(row.name)}</strong>${badge(row.id)}<span class="tag">${esc(types[row.type]||'其他')}</span></button>
     <div class="arrows"><button data-step="-1" aria-label="上一名">‹</button><button data-step="1" aria-label="下一名">›</button></div>
   </div>
   <div class="roi"><span>${state.period} 天收益率</span><b class="${tone(m.roi)}">${percent(m.roi)}</b><span class="warning-text">${lag(m)}</span></div>
@@ -142,9 +188,9 @@ function focusPanel(row) {
 function overview() {
   const total=rows.reduce((s,r)=>s+r.amount,0);
   const part=rows.slice(0,3).reduce((s,r)=>s+r.amount,0);
-  const bars=rows.map(r=>`<button class="bar" data-select="${r.id}" title="${esc(r.name)} · ${fmt(r.amount)} USDT" aria-pressed="${state.selected===r.id}">
+  const bars=rows.map(r=>`<button class="bar" data-select="${r.id}" title="${esc([r.name,strategy(r.id)].filter(Boolean).join(' '))} · ${fmt(r.amount)} USDT" aria-pressed="${state.selected===r.id}">
     <span class="column" style="height:${r.amount/(rows[0].amount||1)*100}%"><b>${fmt(r.amount/10000,1)}</b></span>
-    <span class="bar-name">${esc(r.name)}</span><span class="bar-num">#${r.rank}</span>
+    <span class="bar-name">${esc(r.name)}</span><span class="bar-num">#${r.rank}</span>${badge(r.id)}
   </button>`).join('');
   return `<section class="panel overview"><div class="summary">
     <div class="eyebrow"><i></i>合约 · 规模前十</div>
@@ -171,7 +217,7 @@ function table() {
     const m=r.metrics;
     return `<tr data-open="${r.id}">
       <td><div class="rank"><span>${r.rank}</span>${rankChange(r,prior)}</div></td>
-      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}">${esc(r.name)}</button><div class="sub">${esc(types[r.type]||'其他')}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div></td>
+      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div></td>
       <td class="amount"><b>${fmt(r.amount,0)}</b><div class="track"><i style="width:${r.amount/(rows[0].amount||1)*100}%"></i></div></td>
       <td class="trend">${makePlot(m)}${lag(m)?`<small class="warning-text">${lag(m)}</small>`:''}</td>
       <td class="${tone(m.roi)}"><b>${percent(m.roi)}</b></td>
@@ -215,7 +261,7 @@ function showProfile(id) {
   const row=rows.find(r=>r.id===id);
   const modal=$('#profile');
   const fields=[['跟单者总资产',fmt(row.copyAum)],['项目总资产 AUM',fmt(row.aum)],['跟单人数',fmt(row.count,0)+' / '+fmt(row.capacity,0)]];
-  modal.innerHTML=`<div class="section-head"><div><div class="eyebrow">合约 · ${esc(types[row.type]||'其他')} · 第 ${row.rank} 名</div><h2 id="profile-name">${esc(row.name)}</h2></div>
+  modal.innerHTML=`<div class="section-head"><div><div class="eyebrow">合约 · ${esc(types[row.type]||'其他')} · 第 ${row.rank} 名</div><h2 id="profile-name">${esc(row.name)}${badge(id)}</h2></div>
     <button aria-label="关闭" id="close">×</button></div>
     <div class="stats">${fields.map(([label,value])=>`<div>${label}<b>${value}</b></div>`).join('')}</div>
     <div class="scroll"><table><thead><tr><th>周期</th><th>收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th>走势</th></tr></thead>
@@ -224,6 +270,7 @@ function showProfile(id) {
         return `<tr class="${state.period===n?'active':''}"><td>${n} 天</td><td class="${tone(m.roi)}">${percent(m.roi)}</td><td>${fmt(m.mdd)}%</td><td class="${tone(m.pnl)}">${signed(m.pnl)}</td><td class="${tone(m.copierPnl)}">${signed(m.copierPnl)}</td><td>${makePlot(m)}</td></tr>`;
       }).join('')}</tbody></table></div>
     <div class="fine">快照 ${snap.date} · 金额单位 USDT · 项目 ID ${row.id} <span class="warning-text">${lag(row.metrics)}</span></div>
+    ${tagEditor(id)}
     <div id="history"></div>
     <div class="modal-foot"><button class="link" data-chart="${row.id}">在主图查看曲线 ↑</button>${external(official(row.id),'币安项目详情')}</div>`;
   modal.showModal();
@@ -234,10 +281,10 @@ function showProfile(id) {
   $('#close').onclick=()=>modal.close();
 }
 function download() {
-  const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','类型','币安项目','跟单者总资产(USDT)','项目总资产(USDT)','跟单人数','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)']];
+  const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','手动策略标记','类型','币安项目','跟单者总资产(USDT)','项目总资产(USDT)','跟单人数','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)']];
   for (const r of rows) {
     const m=r.metrics;
-    csv.push([snap.date,'合约',kinds[state.kind],scales[state.scale],r.rank,r.name,types[r.type],official(r.id),r.copyAum,r.aum,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl]);
+    csv.push([snap.date,'合约',kinds[state.kind],scales[state.scale],r.rank,r.name,strategy(r.id),types[r.type],official(r.id),r.copyAum,r.aum,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl]);
   }
   const encode=v=>'"'+(typeof v==='string' && /^[\s]*[=+\-@]/.test(v)?"'":'')+String(v??'').replaceAll('"','""')+'"';
   const a=document.createElement('a');
@@ -253,7 +300,9 @@ function about() {
     <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每日 21:17 采集，23:17 补查，GitHub 调度可能延迟。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
     <h3>规模和名次</h3><p>仅统计合约带单项目。默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。按规模从高到低，保留满员项目，关闭智能筛选。前三占比为榜内前三名规模之和除以前十合计。</p>
     <p>带单员榜按币安披露的项目关联去重，每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。切换规模口径会重新取前十。</p>
-    <h3>周期和历史</h3><p>规模与人数为采集时点值。收益率、最大回撤、带单及跟单者盈亏取自币安的 7、30、90、180、365 天窗口。曲线来自各期 ROI 序列；项目可能不满一个完整周期，个别序列会滞后。缺失值显示为 “—”。</p>
+    <h3>策略标记</h3><p>“马丁”表示人工确认，“疑似马丁”表示公开成交曾多次出现浮亏时放大仓位，尚无法确认交易规则。未标记表示没有标注。标签由人工维护，币安未提供策略认证。点名字可看依据或在本机修改。</p>
+    <p>标签按合约项目 ID 匹配，复盘时也显示当前标记。每日更新不会改动${external(repo+'/blob/main/docs/'+manualPath,'共享名单')}。本机选择优先，选择“沿用共享名单”可恢复默认显示。</p>
+    <h3>周期和历史</h3><p>规模与人数为采集时点值。收益率、最大回撤、带单及跟单者盈亏取自币安的 7、30、90、180、365 天窗口。曲线来自各期 ROI 序列。项目可能不满一个完整周期，个别序列会滞后。缺失值显示为 “—”。</p>
     <p>北京时间每个自然日保留最后一份完整快照。月榜使用当月最后一个有记录的日期，月内持续更新。日榜对比上一采集日，月榜对比上一归档月。“新进”仅代表上期未进前十。缺少记录的日期不作推算。</p>
     <h3>来源与文件</h3><div class="links">${external(source,'币安合约')}${external(repo+'/actions/workflows/pages.yml','更新日志')}${external(repo+'/tree/main/docs/data/months','月榜 JSON')}</div>
     <p>本站为独立数据观察项目，不代表币安。跟单交易可能造成本金损失，历史排名不构成投资建议。</p>
@@ -299,7 +348,7 @@ async function render() {
     <span>${local?'离线':historical?'复盘':'截至'}</span>
     ${current==='daily'&&!local?`<select id="date" aria-label="选择快照日期">${options(dateOptions,date)}</select>`:`<strong>${date}</strong>`}
     ${historical?'<button class="link" id="latest">最新</button>':''}`;
-  $('#warning').textContent=overdue?'最新快照已超过 36 小时，请查看更新日志。':'';
+  $('#warning').textContent=[overdue?'最新快照已超过 36 小时，请查看更新日志。':'',tagsUnavailable?'共享策略名单暂不可用，仅显示本机标记。':''].join('');
   if (current==='about') {
     $('#content').innerHTML=about();
     return;
@@ -316,6 +365,22 @@ function navigate() {
   redraw();
 }
 document.addEventListener('change',e=>{
+  if (e.target.id==='strategy') {
+    const {id}=e.target.dataset;
+    try {
+      if (e.target.value==='shared') localStorage.removeItem(tagKey+id);
+      else localStorage.setItem(tagKey+id,e.target.value);
+    } catch {
+      e.target.value=localTag(id);
+      $('#tag-status').textContent='浏览器禁止本地存储，未能保存本次选择。';
+      return;
+    }
+    const row=rows.find(r=>r.id===id);
+    $('#profile-name').innerHTML=esc(row.name)+badge(id);
+    $('#tag-status').textContent=e.target.value==='shared'?'已恢复共享名单。':'已保存在本机，仅影响当前浏览器。';
+    redraw();
+    return;
+  }
   if (!['scale','kind','date','month'].includes(e.target.id)) return;
   state[e.target.id]=e.target.value;
   state.selected=null;
@@ -356,7 +421,7 @@ $('#profile').onclick=e=>{if(e.target===$('#profile') && !e.target.closest('.sec
 }};
 async function start() {
   if (local) $('#offline').remove();
-  index=local?{days:[local.date],latest:local.date,months:{[local.date.slice(0,7)]:local.date}}:await get('index');
+  [manualTags,index]=await Promise.all([readSharedTags(),local?{days:[local.date],latest:local.date,months:{[local.date.slice(0,7)]:local.date}}:get('index')]);
   if (!index.days.includes(state.date)) state.date=index.latest;
   if (!Object.hasOwn(index.months,state.month)) state.month=state.date.slice(0,7);
   latest=await day(index.latest);

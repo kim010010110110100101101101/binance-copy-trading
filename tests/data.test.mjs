@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { archive, chinaDay, topTen, validate, metrics } from '../scripts/core.mjs';
+import { archive, chinaDay, topTen, validate, metrics, idOk } from '../scripts/core.mjs';
 const read = f=>JSON.parse(readFileSync('docs/data/'+f+'.json'));
 const index = read('index');
 
@@ -75,4 +75,20 @@ test('离线页内嵌完整的最新快照，无外部脚本或样式依赖',()=
   assert.doesNotMatch(html,/<script src=|<link rel="stylesheet"/);
   const json=html.match(/<script>window\.embedded=(.+)\n;/)?.[1];
   assert.deepEqual(JSON.parse(json),read('days/'+index.latest));
+});
+
+test('独立人工标签使用项目 ID 并原样进入离线版',()=>{
+  const tags=JSON.parse(readFileSync('docs/manual/martingale.json','utf8'));
+  assert(tags && !Array.isArray(tags) && typeof tags==='object');
+  for (const [id,record] of Object.entries(tags)) {
+    assert(idOk(id));
+    assert(['马丁','疑似马丁'].includes(record.label));
+    assert(record.name.trim() && record.note.trim());
+    assert.equal(new Date(record.reviewed).toISOString().slice(0,10),record.reviewed);
+  }
+  const html=readFileSync('docs/offline.html','utf8');
+  assert.deepEqual(JSON.parse(html.match(/window\.manualTags=(.+);\n/)?.[1]),tags);
+  for (const p of Object.values(read('days/'+index.latest).futures.profiles)) {
+    assert(!('label' in p || 'martingale' in p));
+  }
 });

@@ -110,7 +110,19 @@ tr:nth-child(1) .rank span{background:#fff1d2;color:#9a5603}
 tr:nth-child(2) .rank span{background:#e8eff8;color:#466483}
 tr:nth-child(3) .rank span{background:#fbeee5;color:#a55828}
 .new{padding:2px 4px;font-size:10px}
-.name{font-weight:650;display:block;overflow:hidden;text-overflow:ellipsis;max-width:190px;text-align:left}
+.name{font-weight:650;display:flex;align-items:center;gap:6px;max-width:190px;text-align:left}
+.nickname{overflow:hidden;text-overflow:ellipsis}
+.strategy{display:inline-block;flex:none;border-radius:5px;background:#fff2d8;color:#8d4c03;font-size:11px;line-height:1.45;font-weight:650;white-space:nowrap;padding:2px 6px;vertical-align:middle}
+.strategy.confirmed{color:#a33825;background:#fee7e1}
+#profile-name .strategy{margin-left:9px}
+.bars:has(.strategy){margin-bottom:65px}
+.bar .strategy{position:absolute;top:calc(100% + 31px);left:50%;transform:translateX(-50%);font-size:10px;padding:1px 4px}
+.bar[aria-pressed=true] .strategy.confirmed{color:#a33825}
+.tag-editor{margin:0 28px 18px;background:#f5f8fc;padding:12px 15px;border-radius:11px;font-size:12px}
+.tag-editor>div,.tag-editor label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;font-weight:600}
+.tag-editor select{font-size:12px;padding:4px 6px}
+.tag-editor p{margin:6px 0;line-height:1.7}
+.tag-editor small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
 .sub{font-size:11px;margin-top:2px;color:var(--muted)}
 .sub span{padding-left:8px;border-left:1px solid #d6dfea;margin-left:8px}
 .track{width:108px;height:4px;margin:7px 0 0 auto;background:#e9f0f8;border-radius:3px;overflow:hidden}
@@ -144,6 +156,8 @@ dialog h2{margin-top:6px;overflow-wrap:anywhere}
 #history td,#history th{padding-block:9px;font-size:13px}
 dialog td:last-child,dialog th:last-child{padding-right:28px}
 @media(max-width:1050px){
+  .bar .strategy{display:none}
+  .bars:has(.strategy){margin-bottom:46px}
   .wrap{width:calc(100% - 38px)}
   .header{gap:30px}
   nav{gap:24px}
@@ -175,6 +189,10 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
   .month-head{flex-wrap:wrap}
 }
 @media(max-width:560px){
+  .tag-editor{margin:0 15px 14px}
+  .bars:has(.strategy){margin-bottom:36px}
+  .name:has(.strategy){max-width:140px}
+  .name .strategy{padding-inline:4px;font-size:10px}
   .wrap{width:calc(100% - 26px)}
   .brand{font-size:15px;gap:7px}
   .brand svg{width:34px;height:34px}
