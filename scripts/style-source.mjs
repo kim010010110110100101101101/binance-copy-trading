@@ -39,6 +39,17 @@ export function sampleStats(data, now) {
   if (positions.size) {
     const list=[...positions.values()];
     const n=list.length;
+    // Count overlap only at entries inside the window. Older positions can
+    // still be active at entry. A close and open at the same time don't overlap.
+    const entries=list.filter(p=>p.opened>=firstDay);
+    let sameSide=0,peakOpen=0,peakSide=0;
+    for (const entry of entries) {
+      const other=list.filter(p=>p!==entry && p.opened<=entry.opened && entry.opened<p.closed);
+      const aligned=other.filter(p=>p.side===entry.side).length;
+      if (aligned) sameSide++;
+      peakOpen=Math.max(peakOpen,other.length+1);
+      peakSide=Math.max(peakSide,aligned+1);
+    }
     const median=items=>{
       if (!items.length) return null;
       const times=items.map(p=>p.closed-p.opened).sort((a,b)=>a-b);
@@ -49,6 +60,7 @@ export function sampleStats(data, now) {
     const sum=xs=>xs.reduce((s,x)=>s+x,0);
     byPeriod[days]={
       n,long:list.filter(p=>p.side==='Long').length,
+      entries:entries.length,sameSide,peakOpen,peakSide,
       medianMinutes:median(list),
       winMinutes:median(list.filter(p=>p.closingPnl>0)),
       lossMinutes:median(list.filter(p=>p.closingPnl<0)),

@@ -11,7 +11,16 @@ async function readReviews() {
 }
 function reviewFor(row) {
   const item=reviews[row.id];
-  return item?.period===90 && item.date<=snap.date && Array.isArray(item.sections) ? item : null;
+  return item?.period===90 && item.date<=snap.date && item.verdict && item.opening ? item : null;
+}
+function verdictClass(note) {
+  return ({'不建议跟':'avoid','暂时观望':'wait','先做模拟':'simulate','有条件考虑':'consider'})[note?.verdict]||'';
+}
+// Only the manually maintained list and the user's explicit override can set a strategy tag.
+function strategySummary(row) {
+  if (localTag(row.id)==='hidden') return '本机已隐藏';
+  if (tagsUnavailable && localTag(row.id)==='shared') return '名单暂不可用';
+  return strategy(row.id) || (row.type==='PRIVATE'?'无法核实':'证据不足');
 }
 function sample(row) {
   return row.positions?.byPeriod?.[90];
@@ -22,62 +31,38 @@ function duration(minutes) {
   if (minutes<1440) return fmt(minutes/60,1)+' 小时';
   return fmt(minutes/1440,1)+' 天';
 }
+// Compare adjacent completed UTC days only. The latest point can be intraday.
+function dailyRisk(series,start,capturedAt) {
+  const first=Math.floor((start||0)/86400000);
+  const end=Math.floor(Date.parse(capturedAt)/86400000);
+  const changes=[];
+  for (let i=1;i<series.length;i++) {
+    const [t,v]=series[i], [prev,base]=series[i-1];
+    const day=Math.floor(t/86400);
+    if (day>=end || day-1<first || Math.floor(prev/86400)!==day-1 || base<=-100) continue;
+    changes.push(100*(v-base)/(100+base));
+  }
+  return {n:changes.length, worst:changes.length?Math.min(...changes):null,
+    drops:changes.filter(n=>n<=-10).length};
+}
 function styleSummary(row) {
-  const pos=sample(row),m=row.metrics,total=m.orders?.total;
-  const age=Math.max(1,Math.ceil((Date.parse(snap.capturedAt)-row.start)/86400000));
-  const span=Math.min(age||90,90);
-  const known=m.mix?.filter(([key])=>key!=='OTHER')||[];
-  const primary=known[0];
-  const share=known.slice(0,2).reduce((s,p)=>s+p[1],0);
-  const daily=total/span;
-  const win=total>0?100* m.orders.won/total:null;
+  const pos=sample(row), m=row.metrics,total=m.orders?.total;
+  const age=row.start?Math.max(1,Math.ceil((Date.parse(snap.capturedAt)-row.start)/86400000)):90;
+  const span=Math.min(age,90);
   const tags=[];
-  const facts=[];
-  if (total===0) {
-    tags.push('暂无交易记录');
-    facts.push('币安本期统计为 0 笔，无法判断交易节奏或持仓方向。');
-  } else {
-    if (total>0) {
-      tags.push(daily>=10?'交易密集':daily>=1?'交易较频繁':daily<0.25?'交易稀疏':'间歇交易');
-      if (span<90) facts.push('项目启动约 '+span+' 天，尚未覆盖完整 90 天。');
-      if (total<5) facts.push('只有 '+total+' 笔交易，单笔结果会明显改变胜率。');
-      else if (daily>=1) facts.push('平均每天约 '+fmt(daily,1)+' 笔。');
-      else facts.push('平均约 '+fmt(1/daily,1)+' 天一笔。');
-    }
-    if (pos?.n>=5) {
-      tags.push(pos.medianMinutes<1440?'持仓偏短':'持仓偏长');
-      tags.push(pos.long/pos.n>=0.65?'偏多':pos.long/pos.n<=0.35?'偏空':'多空均衡');
-    }
-    if (primary) {
-      if (primary[1]>=50) facts.push(primary[0]+' 单一品种占交易量的 '+fmt(primary[1],1)+'%，该品种波动对交易结果的影响值得关注。');
-      else if (share>=60) facts.push(known[0][0]+' 和 '+known[1][0]+' 合计占交易量的 '+fmt(share,1)+'%。');
-      else if (primary[1]<15) facts.push('最大的单一品种 '+primary[0]+' 仅占 '+fmt(primary[1],1)+'%，交易较分散。');
-      else facts.push('交易量最大的品种是 '+primary[0]+'，占比 '+fmt(primary[1],1)+'%。');
-    }
+  if (total===0) tags.push('暂无交易记录');
+  if (total>0) {
+    const daily=total/span;
+    tags.push(daily>=10?'交易密集':daily>=1?'交易较频繁':daily<0.25?'交易稀疏':'间歇交易');
+  }
+  if (pos?.n>=5) {
+    tags.push(pos.medianMinutes<1440?'持仓偏短':'持仓偏长');
+    tags.push(pos.long/pos.n>=0.65?'偏多':pos.long/pos.n<=0.35?'偏空':'多空均衡');
   }
   if (m.mdd>=50) tags.push('深度回撤');
-  else if (win>=80 && total>=10) tags.push(m.roi<0?'高胜率仍亏损':'高胜率');
-  if (lag(m)) facts.push(lag(m)+'，末段数据可能滞后。');
-  const risk=[];
-  if (pos?.n>=5 && pos.grossGains>0 && pos.largestLoss>=pos.grossGains*0.75) {
-    risk.push('样本中最大一笔亏损相当于全部盈利仓收益的 '+fmt(100*pos.largestLoss/pos.grossGains,1)+'%，少数亏损就可能改写整体结果。');
-  } else if (pos?.wins>=5 && pos.grossGains>0 && pos.largestGain/pos.grossGains>=0.4) {
-    risk.push('样本中最大一笔盈利贡献了盈利总额的 '+fmt(100*pos.largestGain/pos.grossGains,1)+'%，错过这笔交易会明显影响结果。');
-  } else if (pos?.wins>=3 && pos.losses>=3 && pos.grossGains>0 && pos.grossLosses/pos.losses>pos.grossGains/pos.wins*1.5) {
-    risk.push('样本中平均每笔亏损是平均每笔盈利的 '+fmt((pos.grossLosses/pos.losses)/(pos.grossGains/pos.wins),1)+' 倍，胜率要和单笔盈亏一起看。');
-  } else if (total>=10 && win>=80 && m.roi<0) {
-    risk.push('胜率达到八成，窗口收益仍为负。盈利笔数不能反映每次盈亏的大小。');
-  } else if (m.mdd>=50) {
-    risk.push('本期最大回撤达到 '+fmt(m.mdd,1)+'%，期间曾从高点回落至少一半。');
-  } else if (total>=10 && daily>=10) {
-    risk.push('交易密集，跟单者与带单员之间的手续费和成交价差可能逐笔累积。');
-  }
-  if (m.pnl*m.copierPnl<0 && Math.abs(m.pnl)>=0.01 && Math.abs(m.copierPnl)>=0.01) {
-    risk.push('带单与跟单者合计盈亏方向相反，资金规模和进出时间可能不同。');
-  }
-  if (!risk.length && total===0) risk.push('没有新增交易记录也可能仍有未平仓位，不能据此认定空仓。');
-  if (!risk.length && !pos && row.type==='PRIVATE') risk.push('私域未提供可用的完整平仓记录，无法判断加仓方式。');
-  return {tags,facts:facts.join('')||'当前快照缺少交易明细，仅显示币安公布的业绩。',risk:risk.join('')};
+  if (total>=10 && m.orders.won/total>=0.8) tags.push('高胜率');
+  if (age<90) tags.push('项目约 '+age+' 天');
+  return tags;
 }
 function mixChart(m) {
   const parts=(m.mix||[]).filter(([a])=>a!=='OTHER');
@@ -100,21 +85,12 @@ function samplePanel(row) {
     ['持仓中位数',duration(pos.medianMinutes)],
     ['不足一天',pos.underDay+' / '+pos.n],
     ['多单 / 空单',pos.long+' / '+(pos.n-pos.long)],
-    ['盈利 / 亏损',pos.wins+' / '+pos.losses],
-    ['平均盈利 · USDT',pos.wins?fmt(pos.grossGains/pos.wins):'—'],
-    ['平均亏损 · USDT',pos.losses?fmt(pos.grossLosses/pos.losses):'—'],
-    ['最大盈利 · USDT',pos.wins?fmt(pos.largestGain):'—'],
-    ['最大亏损 · USDT',pos.losses?fmt(pos.largestLoss):'—'],
-    ['多单净额 · USDT',pos.long?signed(pos.longPnl,0):'—'],
-    ['空单净额 · USDT',pos.long<pos.n?signed(pos.shortPnl,0):'—'],
+    ['期内新开仓',pos.entries??'—'],
+    ['同向重叠开仓',pos.entries?pos.sameSide+' / '+pos.entries:'—'],
+    ['同时持仓 / 同向峰值',pos.entries?pos.peakOpen+' / '+pos.peakSide:'—'],
     ['盈利仓持仓中位数',pos.winMinutes==null?'—':duration(pos.winMinutes)],
     ['亏损仓持仓中位数',pos.lossMinutes==null?'—':duration(pos.lossMinutes)]
   ];
-  const net=pos.grossGains-pos.grossLosses;
-  if (pos.n>=5 && pos.wins) lines.push(
-    ['样本净额 · USDT',signed(net)],
-    ['剔除最大盈利仓后',signed(net-pos.largestGain)]
-  );
   return `<div class="ins-mini">${lines.map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('')}</div>
     <p class="sample-date">${pos.n} 个样本 · 平仓于 ${[...new Set(span)].join(' 至 ')}${row.positions.limited?' · 仅覆盖部分历史':''}${pos.n<5?' · 样本偏少':''}</p>`;
 }
@@ -161,56 +137,72 @@ function drawdownChart(row) {
 }
 function reviewBlock(row) {
   const note=reviewFor(row);
-  if (!note) return '<p class="ins-note">该项目尚无截至所选日期的独立复盘。</p>';
+  const label=strategySummary(row);
+  if (!note) return `<div class="review"><p class="ins-note">该快照暂无独立风格点评。马丁标记为「${esc(label)}」。下方展示滚动风险数据。</p></div>`;
+  const fields=[
+    ['跟单判断',note.verdict,verdictClass(note)],
+    ['风险风格',note.risk,''],
+    ['开仓评价',note.entry,''],
+    ['马丁标记',label,'']
+  ];
+  const sections=[
+    ['风险偏好与交易习惯',note.behavior],
+    ['开仓是否合理',note.opening],
+    ['加仓方式与马丁风险',note.sizing],
+    ['值不值得跟',note.copy]
+  ];
   return `<section class="review">
-    <div class="ins-caption">交易复盘 <span>截至 ${esc(note.date)} · 近 90 天</span></div>
+    <div class="ins-caption">带单员评价 <span>评于 ${esc(note.date)} · 近 90 天</span></div>
+    <div class="judgments">${fields.map(([name,value,cls])=>`<div>${name}<b class="${cls}">${esc(value)}</b></div>`).join('')}</div>
     <h3>${esc(note.title)}</h3><p class="thesis">${esc(note.text)}</p>
-    ${note.sections.map(([heading,body],i)=>`<section class="review-part">
-      <h4><span>0${i+1}</span>${esc(heading)}</h4><p>${esc(body)}</p></section>`).join('')}
-    <div class="watch"><b>后续观察</b><p>${esc(note.watch)}</p></div>
-    <p class="review-source">依据币安合约项目的 90 天业绩、品种分布和可见交易记录。曲线按 UTC 日期，成交按北京时间。以下每日统计会随快照变化，独立复盘保留撰写时的数据。</p>
+    ${sections.map(([heading,body],i)=>`<section class="review-part">
+      <h4><span>0${i+1}</span>${heading}</h4><p>${esc(body)}</p></section>`).join('')}
+    <div class="watch"><b>什么情况下值得重新评估</b><p>${esc(note.watch)}</p></div>
+    <p class="review-source">以按比例自动跟单、希望控制回撤且不临时追加保证金为前提。评价基于撰写时的公开资料，马丁标记由人工维护，未标记不代表已排除。</p>
   </section>`;
 }
 function styleDetail(row) {
-  const m=row.metrics,orders=m.orders,info=styleSummary(row);
+  const m=row.metrics,orders=m.orders,tags=styleSummary(row);
+  const risk=dailyRisk(m.series,row.start,snap.capturedAt);
   const win=orders?orders.total?orders.won/orders.total*100:null:m.winRate;
   const stats=[
-    ['收益率',percent(m.roi),tone(m.roi)],
     ['最大回撤',fmt(m.mdd)+'%',''],
-    ['胜率',win==null?'—':fmt(win,1)+'%',''],
-    ['盈利笔数 / 总笔数',orders?fmt(orders.won,0)+' / '+fmt(orders.total,0):'—',''],
-    ['跟单者盈亏 · USDT',signed(m.copierPnl,0),tone(m.copierPnl)]
+    ['最差单日',percent(risk.worst),tone(risk.worst)],
+    ['跌幅 ≥ 10%',risk.n?risk.drops+' / '+risk.n+' 天':'—',''],
+    ['交易笔数',orders?fmt(orders.total,0):'—',''],
+    ['胜率',win==null?'—':fmt(win,1)+'%','']
   ];
   return `<article class="panel ins-detail">
     <div class="ins-head"><div class="ins-title"><h2>${esc(row.name)}</h2>${badge(row.id)}<span class="tag">${esc(types[row.type]||'其他')}</span></div>
       <button class="link" data-open="${row.id}">项目详情 →</button></div>
-    <div class="ins-tags">${info.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>
-    <div class="ins-numbers">${stats.map(([k,v,color])=>`<div>${k}<b class="${color}">${v}</b></div>`).join('')}</div>
     ${reviewBlock(row)}
-    <div class="reading"><h3>90 天数据观察 · ${snap.date}</h3><p>${esc(info.facts)}</p>
-      ${info.risk?`<p class="ins-risk"><b>留意</b>${esc(info.risk)}</p>`:''}</div>
+    <div class="reading"><h3>90 天风险数据 · ${snap.date}</h3>
+      <div class="ins-tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>
+      <div class="ins-numbers">${stats.map(([k,v,color])=>`<div>${k}<b class="${color}">${v}</b></div>`).join('')}</div>
+      <p class="ins-note">每日更新。单日指标只统计项目启动后可比较的完整 UTC 日变化。${esc(lag(m))}</p>
+    </div>
     ${drawdownChart(row)}
-    <div class="ins-charts"><section><h3>交易量分布</h3>${mixChart(m)}</section>
-      <section><h3>公开平仓样本</h3>${samplePanel(row)}</section></div>
-    <div class="ins-foot"><a href="#about">统计口径</a>${external(official(row.id),'币安项目详情')}</div>
+    <div class="ins-charts"><section><h3>公开仓位与开仓重叠</h3>${samplePanel(row)}</section>
+      <section><h3>交易量分布</h3>${mixChart(m)}</section></div>
+    <div class="ins-foot"><a href="#about">评价与统计口径</a>${external(official(row.id),'币安项目详情')}</div>
   </article>`;
 }
 function stylePage() {
   const row=rows.find(p=>p.id===state.selected)||rows[0];
-  const choices=Object.fromEntries(rows.map(r=>[r.id,r.rank+'. '+r.name+' · '+(types[r.type]||'其他')]));
+  const choices=Object.fromEntries(rows.map(r=>[r.id,r.rank+'. '+r.name+' · '+(types[r.type]||'其他')+' · '+(reviewFor(r)?.verdict||'待点评')]));
   const list=rows.map(r=>{
-    const {tags}=styleSummary(r);
-    const brief=tags.slice(0,2).join(' · ')||'交易明细不足';
+    const note=reviewFor(r);
+    const brief=[types[r.type]||'其他',note?.risk||'待评估'].join(' · ');
     return `<button data-trader="${r.id}" aria-pressed="${r.id===row.id}">
       <span class="ins-rank">${r.rank}</span>
       <span class="ins-person"><span><strong>${esc(r.name)}</strong>${badge(r.id)}</span>
-      <small>${esc(types[r.type]||'其他')} · ${esc(brief)}</small></span>
-      <b class="${tone(r.metrics.roi)}">${percent(r.metrics.roi)}</b>
+      <small>${esc(brief)}</small></span>
+      <b class="${verdictClass(note)}">${esc(note?.verdict||'待点评')}</b>
     </button>`;
   }).join('');
   return `<div class="ins-layout">
     <section class="panel ins-roster">
-      <div class="ins-heading"><h1>带单风格点评</h1><span>90 天收益率</span></div>
+      <div class="ins-heading"><h1>带单风格点评</h1><span>90 天跟单判断</span></div>
       <div class="ins-list">${list}</div>
       <div class="ins-mobile"><select id="trader" aria-label="查看带单员风格">${options(choices,row.id)}</select>
         <div class="arrows"><button data-next="-1" aria-label="上一位">‹</button><button data-next="1" aria-label="下一位">›</button></div>
@@ -218,7 +210,7 @@ function stylePage() {
     </section>
     ${styleDetail(row)}
   </div>
-  <div class="ins-disclosure">风格点评固定使用币安近 90 天数据。仓位样本取自最多 500 条公开记录，仅计全部平仓，可能覆盖不全。交易笔数与已平仓仓位数的统计口径不同。</div>`;
+  <div class="ins-disclosure">风格点评固定使用币安近 90 天数据。独立评价与滚动数据分别显示日期。最多读取 500 条公开仓位记录，只统计已全部平仓的样本，重叠数可能低估实际持仓。</div>`;
 }
 function chooseTrader(id) {
   state.selected=id;

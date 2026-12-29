@@ -55,6 +55,40 @@ test('按全部平仓时间归属窗口，去重并排除部分平仓、异常�
   assert.deepEqual(sampleStats({list:[],total:0},now).byPeriod,{});
 });
 
+test('统计新仓与同向仓的重叠，跨期旧仓计入在仓数，平仓时刻不重叠',()=>{
+  const now=Date.parse('2026-12-29T04:30:00Z');
+  const day=86400000;
+  const firstDay=Date.UTC(2026,9,1);
+  const trade=(positionId,a,b,side='Long')=>({positionId,side,status:'All Closed',closingPnl:0,
+    opened:firstDay+a*day,closed:firstDay+b*day});
+  const list=[trade('a',-30,2),trade('b',1,4),trade('c',1,2,'Short'),trade('d',4,6)];
+  const result=sampleStats({list},now).byPeriod[90];
+  assert.equal(result.entries,3);
+  assert.equal(result.sameSide,1);
+  assert.equal(result.peakOpen,3);
+  assert.equal(result.peakSide,2);
+});
+
+test('单日风险剔除启动前、缺口及当日未完结的曲线点',()=>{
+  const calc=runInNewContext(readFileSync('docs/assets/insights.js','utf8')+'\ndailyRisk');
+  const t=Date.UTC(2026,9,1)/1000;
+  const series=[[0,900],[1,100],[2,80],[4,0],[5,5],[6.5,-90]].map(([d,v])=>[t+86400*d,v]);
+  const snap=new Date((t+86400*6.75)*1000).toISOString();
+  assert.deepEqual({...calc(series,(t+86400)*1000,snap)},{n:2,worst:-10,drops:1});
+  assert.deepEqual({...calc([],0,snap)},{n:0,worst:null,drops:0});
+});
+
+test('马丁只取人工标记，私域与未标注项目不自动定性',()=>{
+  const context={strategy:()=>'',localTag:()=>'shared',tagsUnavailable:false};
+  const status=runInNewContext(readFileSync('docs/assets/insights.js','utf8')+'\nstrategySummary',context);
+  assert.equal(status({type:'PRIVATE'}),'无法核实');
+  assert.equal(status({type:'PUBLIC'}),'证据不足');
+  context.strategy=()=>'疑似马丁';
+  assert.equal(status({type:'PUBLIC'}),'疑似马丁');
+  context.localTag=()=>'hidden';
+  assert.equal(status({type:'PUBLIC'}),'本机已隐藏');
+});
+
 test('回撤按净值相对跌幅选择峰谷，首次回到原高点视为修复',()=>{
   const worst=runInNewContext(readFileSync('docs/assets/insights.js','utf8')+'\nworstDrawdown');
   const calc=(...ys)=>worst(ys.map((y,i)=>[i*86400,y]));
@@ -73,8 +107,9 @@ test('独立点评可在离线页读取，公开平仓分析仅保留汇总',()=
   for(const [id,note] of Object.entries(notes)) {
     assert(idOk(id) && note.title.trim() && note.text.trim());
     assert.equal(note.period,90);
-    assert(note.watch.trim() && note.sections.length>=3);
-    for (const [heading,body] of note.sections) assert(heading.trim() && body.trim());
+    for (const key of ['risk','entry','behavior','opening','sizing','copy','watch']) assert(note[key].trim());
+    assert(['不建议跟','暂时观望','先做模拟','有条件考虑'].includes(note.verdict));
+    assert(!('martingale' in note));
     assert.equal(new Date(note.date).toISOString().slice(0,10),note.date);
   }
   const offline=readFileSync('docs/offline.html','utf8');
