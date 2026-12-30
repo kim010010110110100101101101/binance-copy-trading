@@ -5,25 +5,39 @@ export const periods = [30,7,90,180,365];
 export const chinaDay = time => new Date(new Date(time).getTime()+8*3600000).toISOString().slice(0,10);
 export const idOk = id => typeof id === 'string' && /^\d{10,25}$/.test(id);
 
-export function topTen(list, scale, links) {
+// 昵称可变或重名。固定观察 btc猥琐发育别浪，排除爽翻翻及其关联合约项目。
+export const pinnedId = '5367096725678759425';
+const excludedIds = new Set(['5261429206216458753','5341886042656252161']);
+export const isExcluded = family => family.some(id=>excludedIds.has(id));
+
+export function topTen(list, scale, links, pinned) {
   const seen = new Set();
   const traders = [];
   const projects = [];
+  const amounts = new Map();
+  // 固定项目先占一个名额，选满后再按实际规模排位。
+  const candidates = pinned ? [pinned,...list.filter(row=>row.leadPortfolioId!==pinned.leadPortfolioId)] : list;
   let previous = Infinity;
-  for (const row of list) {
+  for (const row of candidates) {
     const id = row.leadPortfolioId;
-    assert(idOk(id) && !projects.includes(id), '项目 ID 无效或重复');
+    assert(idOk(id) && !amounts.has(id), '项目 ID 无效或重复');
     assert(Number.isFinite(row[scale]) && row[scale] >= 0 && row[scale] <= previous, '规模缺失或排序异常');
-    previous = row[scale];
-    projects.push(id);
+    if (row!==pinned) previous = row[scale];
+    amounts.set(id,row[scale]);
     const family = links.get(id);
     assert(family?.includes(id), '缺少项目关联');
+    if (isExcluded(family)) {
+      assert(row!==pinned, '固定观察项目与排除名单冲突');
+      continue;
+    }
+    projects.push(id);
     if (!family.some(key => seen.has(key))) traders.push(id);
     family.forEach(key => seen.add(key));
     if (traders.length === 10) break;
   }
   assert.equal(traders.length,10,'去重后不足 10 人');
-  return {traders,projects:projects.slice(0,10)};
+  const byScale = (a,b)=>amounts.get(b)-amounts.get(a);
+  return {traders:traders.sort(byScale),projects:projects.slice(0,10).sort(byScale)};
 }
 
 export function metrics(row, days) {
@@ -44,17 +58,19 @@ export function metrics(row, days) {
 export function validate(snapshot) {
   assert.equal(snapshot.date,chinaDay(snapshot.capturedAt));
   assert.deepEqual(Object.keys(snapshot).sort(),['capturedAt','date','futures'],'仅接受合约快照');
-  const {boards,profiles} = snapshot.futures;
+  const {boards,profiles,pinnedId:fixed} = snapshot.futures;
   for (const scale of Object.keys(scales)) {
     for (const kind of ['traders','projects']) {
       const ids = boards[scale][kind];
       assert.equal(ids.length,10);
       assert.equal(new Set(ids).size,10);
+      if (fixed) assert(ids.includes(fixed), '榜单缺少固定观察项目');
       const seen = new Set();
       let previous = Infinity;
       for (const id of ids) {
         const p = profiles[id];
         assert(idOk(id) && p.name?.trim() && p.links.includes(id) && p.links.every(idOk));
+        if (fixed) assert(!isExcluded(p.links), '榜单含已排除的带单员');
         assert(Number.isFinite(p[scale]) && p[scale] >= 0 && p[scale] <= previous);
         previous = p[scale];
         if (kind === 'traders') {

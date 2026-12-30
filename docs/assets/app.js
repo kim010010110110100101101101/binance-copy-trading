@@ -188,11 +188,13 @@ function lag(m) {
 }
 function focusPanel(row) {
   const m=row.metrics;
+  const shortHistory=row.start && Date.parse(snap.capturedAt)-row.start<state.period*86400000;
+  const note=[shortHistory?'项目始于 '+china(row.start).slice(0,10):'',lag(m)].filter(Boolean).join(' · ');
   return `<div class="focus-top">
     <button data-open="${row.id}" class="person" title="查看带单详情"><strong>${esc(row.name)}</strong>${badge(row.id)}<span class="tag">${esc(types[row.type]||'其他')}</span></button>
     <div class="arrows"><button data-step="-1" aria-label="上一名">‹</button><button data-step="1" aria-label="下一名">›</button></div>
   </div>
-  <div class="roi"><span>${state.period} 天收益率</span><b class="${tone(m.roi)}">${percent(m.roi)}</b><span class="warning-text">${lag(m)}</span></div>
+  <div class="roi"><span>${state.period} 天收益率</span><b class="${tone(m.roi)}">${percent(m.roi)}</b><span class="warning-text">${note}</span></div>
   ${makePlot(m,true)}
   <div class="bottom-line"><span>最大回撤 <b>${fmt(m.mdd)}%</b></span>${hasOpeningData(row)?`<button class="link" data-review="${row.id}">风格点评</button>`:'<span>无开仓数据，不评价</span>'}<button class="link" data-open="${row.id}">查看详情 →</button></div>`;
 }
@@ -204,7 +206,7 @@ function overview() {
     <span class="bar-name">${esc(r.name)}</span><span class="bar-num">#${r.rank}</span>${badge(r.id)}
   </button>`).join('');
   return `<section class="panel overview"><div class="summary">
-    <div class="eyebrow"><i></i>合约 · 规模前十</div>
+    <div class="eyebrow"><i></i>合约 · ${snap.futures.pinnedId?'观察名单':'规模前十'}</div>
     <div class="headline"><div><h1>${scales[state.scale]}合计</h1><div class="big">${fmt(total/10000)}<small>万 USDT</small></div></div>
     <div class="share">前三占比 <strong>${total?fmt(part/total*100,1)+'%':'—'}</strong></div></div>
     <div class="bars">${bars}</div>
@@ -228,7 +230,7 @@ function table() {
     const m=r.metrics;
     return `<tr data-open="${r.id}">
       <td><div class="rank"><span>${r.rank}</span>${rankChange(r,prior)}</div></td>
-      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div></td>
+      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}${r.id===snap.futures.pinnedId?' · 固定观察':''}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div></td>
       <td class="amount"><b>${fmt(r.amount,0)}</b><div class="track"><i style="width:${r.amount/(rows[0].amount||1)*100}%"></i></div></td>
       <td class="trend">${makePlot(m)}${lag(m)?`<small class="warning-text">${lag(m)}</small>`:''}</td>
       <td class="${tone(m.roi)}"><b>${percent(m.roi)}</b></td>
@@ -240,7 +242,7 @@ function table() {
   }).join('');
   return `<section class="panel ranking">
     <div class="section-head"><div><h2>${title}</h2>
-      <p>${desc} · ${state.kind==='traders'?'每人取规模最大的项目':'保留同一带单员的多个项目'} · 金额单位 USDT</p></div>
+      <p>${desc} · ${state.kind==='traders'?'每位带单员只计一个项目':'保留同一带单员的多个项目'} · 金额单位 USDT</p></div>
       <button class="outline" id="download"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>导出 CSV</button>
     </div>
     <div class="scroll"><table class="leaders">
@@ -280,7 +282,7 @@ function showProfile(id) {
         const m=row.windows[n];
         return `<tr class="${activePeriod()===n?'active':''}"><td>${n} 天</td><td class="${tone(m.roi)}">${percent(m.roi)}</td><td>${fmt(m.mdd)}%</td><td class="${tone(m.pnl)}">${signed(m.pnl)}</td><td class="${tone(m.copierPnl)}">${signed(m.copierPnl)}</td><td>${makePlot(m)}</td></tr>`;
       }).join('')}</tbody></table></div>
-    <div class="fine">快照 ${snap.date} · 金额单位 USDT · 项目 ID ${row.id} <span class="warning-text">${lag(row.metrics)}</span></div>
+    <div class="fine">快照 ${snap.date} · ${row.start?'项目始于 '+china(row.start).slice(0,10)+' · ':''}金额单位 USDT · 项目 ID ${row.id} <span class="warning-text">${lag(row.metrics)}</span></div>
     ${page()!=='style'&&hasOpeningData(row)?`<div class="review-link"><button class="link" data-review="${row.id}">查看带单风格与跟单判断 →</button></div>`:''}
     ${tagEditor(id)}
     <div id="history"></div>
@@ -310,8 +312,9 @@ function about() {
   return `<section class="panel about">
     <div class="eyebrow"><i></i>数据与更新</div><h1>数据口径</h1>
     <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每日 21:17 采集，23:17 补查，GitHub 调度可能延迟。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
-    <h3>规模和名次</h3><p>仅统计合约带单项目。默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。按规模从高到低，保留满员项目，关闭智能筛选。前三占比为榜内前三名规模之和除以前十合计。</p>
-    <p>带单员榜按币安披露的项目关联去重，每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。切换规模口径会重新取前十。</p>
+    <h3>规模和名次</h3><p>自 2026 年 12 月 30 日起，两种规模口径均固定纳入「btc猥琐发育别浪」的公域项目，排除「爽翻翻」及其关联合约项目。其余 9 席按规模选取，名次按入选后的实际规模排序。此前快照保留当日规模前十。</p>
+    <p>默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。保留满员项目，关闭智能筛选。前三占比为名单内前三名规模之和除以全部十项合计。</p>
+    <p>带单员榜按币安披露的项目关联去重，除固定项目外每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。</p>
     <h3>风格与跟单判断</h3><p>每个合约项目单独判断，公域、私域不共用结论。只评价近 90 天内有可核实开仓记录的项目。样本需能核对开仓时间、品种、方向、开仓均价和峰值持仓量。未取得记录或只有窗口前开出的旧仓时显示“不评价”，不沿用旧点评。已有开仓数据但尚未撰写点评时显示“待点评”。</p>
     <p>跟单偏好默认“均衡”，兼顾交易优势、回撤修复和执行难度。“稳健”优先控制回撤与资金占用。“进取”接受更大的净值波动，更重视入场逻辑与执行效率。切换偏好时，只改变跟单判断与理由。实际回撤、风险风格、开仓评价和马丁标记保持一致。</p>
     <p>评价采用注明日期的近 90 天资料，不足 90 天按实际记录。滚动数据每日更新，文字结论保留评价日期。交易活跃或曾经快速回本都不能单独证明长期盈利能力。</p>
@@ -327,7 +330,7 @@ function about() {
     <h3>策略标记</h3><p>“马丁”表示人工确认，“疑似马丁”表示公开成交曾多次出现浮亏时放大仓位，尚无法确认交易规则。未标记表示没有标注。标签由人工维护，币安未提供策略认证。点名字可看依据或在本机修改。</p>
     <p>标签按合约项目 ID 匹配，复盘时也显示当前标记。每日更新不会改动${external(repo+'/blob/main/docs/'+manualPath,'共享名单')}。本机选择优先，选择“沿用共享名单”可恢复默认显示。</p>
     <h3>周期和历史</h3><p>规模与人数为采集时点值。收益率、最大回撤、带单及跟单者盈亏取自币安的 7、30、90、180、365 天窗口。曲线来自各期 ROI 序列。项目可能不满一个完整周期，个别序列会滞后。缺失值显示为 “—”。</p>
-    <p>北京时间每个自然日保留最后一份完整快照。月榜使用当月最后一个有记录的日期，月内持续更新。日榜对比上一采集日，月榜对比上一归档月。“新进”仅代表上期未进前十。缺少记录的日期不作推算。</p>
+    <p>北京时间每个自然日保留最后一份完整快照。月榜使用当月最后一个有记录的日期，月内持续更新。日榜对比上一采集日，月榜对比上一归档月。“新进”仅代表上期未入选。缺少记录的日期不作推算。</p>
     <h3>来源与文件</h3><div class="links">${external(source,'币安合约')}${external(repo+'/actions/workflows/pages.yml','更新日志')}${external(repo+'/tree/main/docs/data/months','月榜 JSON')}</div>
     <p>本站为独立数据观察项目，不代表币安。跟单交易可能造成本金损失，历史排名不构成投资建议。</p>
   </section>`;

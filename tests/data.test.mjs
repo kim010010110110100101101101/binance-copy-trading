@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { archive, chinaDay, topTen, validate, metrics, idOk } from '../scripts/core.mjs';
+import { archive, chinaDay, topTen, validate, metrics, idOk, pinnedId } from '../scripts/core.mjs';
 const read = f=>JSON.parse(readFileSync('docs/data/'+f+'.json'));
 const index = read('index');
 
@@ -22,6 +22,43 @@ test('用平台关联去重，同名不同人保留，项目榜保留重复带�
   assert.deepEqual(result.traders,[ids[0],...ids.slice(2)]);
   assert.throws(()=>topTen(rows.slice(0,10),'aum',links));
   assert.throws(()=>topTen(rows.toReversed(),'aum',links));
+});
+
+test('固定项目即使在规模榜外也入选，排除项目及关联项目不占名额',()=>{
+  const pinned={leadPortfolioId:pinnedId,aum:1};
+  const excluded='5261429206216458753';
+  const rows=Array.from({length:13},(_,i)=>({leadPortfolioId:String(10000000000+i),aum:20-i}));
+  rows[1].leadPortfolioId=excluded;
+  const ids=rows.map(r=>r.leadPortfolioId);
+  const links=new Map([...ids,pinnedId].map(id=>[id,[id]]));
+  for (const pair of [ids.slice(1,3),ids.slice(3,5)]) {
+    for (const id of pair) links.set(id,pair);
+  }
+  const board=topTen(rows,'aum',links,pinned);
+  assert.deepEqual(board.projects,[ids[0],...ids.slice(3,11),pinnedId]);
+  assert.deepEqual(board.traders,[ids[0],ids[3],...ids.slice(5,12),pinnedId]);
+  assert.throws(()=>topTen(rows.slice(0,11),'aum',links,pinned),/不足 10 人/);
+  // 已在币安榜内时只计一次，名次随规模变化。
+  pinned.aum=16.5;
+  const ranked=topTen(rows.toSpliced(4,0,pinned),'aum',links,pinned);
+  for (const kind of ['traders','projects']) {
+    assert.deepEqual(ranked[kind],board[kind].filter(id=>id!==pinnedId).toSpliced(2,0,pinnedId));
+  }
+});
+
+test('最新两种规模的带单员榜和项目榜均执行观察名单规则',()=>{
+  const data=read('days/'+index.latest);
+  const {profiles,boards}=data.futures;
+  assert.equal(data.futures.pinnedId,'5367096725678759425');
+  assert(!profiles['5261429206216458753']);
+  for (const board of Object.values(boards)) {
+    for (const ids of [board.traders,board.projects]) {
+      assert(ids.includes(pinnedId));
+      assert(!ids.some(id=>profiles[id].links.includes('5261429206216458753')));
+    }
+  }
+  profiles[pinnedId].links.push('5341886042656252161');
+  assert.throws(()=>validate(data),/已排除/);
 });
 
 test('缺失值与零区分，金额和百分比沿用币安数值',()=>{
