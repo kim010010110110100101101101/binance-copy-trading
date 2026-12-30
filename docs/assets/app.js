@@ -186,6 +186,32 @@ function lag(m) {
   const date=china(end*1000).slice(0,10);
   return new Date(snap.date)-new Date(date)>86400000?'曲线截至 '+date.slice(5):'';
 }
+// 只读当前项目和所选周期的快照，历史快照不借用其他日期的转入记录。
+function marginInfo(row) {
+  const m=row.metrics.margin;
+  if (!m) {
+    const status=m===undefined?'当时未采集':row.type==='PRIVATE'?'私域未公开':'无法核实';
+    return {status,detail:m===undefined?'当时未采集转账记录':row.type==='PRIVATE'?'私域未公开转账记录':'转账记录无法核实'};
+  }
+  if (!m.count) return {status:'未见转入',detail:'所选周期未见追加保证金转入'};
+  const amount=v=>v.toLocaleString('en-US',{maximumFractionDigits:8});
+  const label=activePeriod()+' 天内补保证金 · '+(m.partial?'至少 ':'')+fmt(m.count,0)+' 笔';
+  const total=(m.partial?'已核实 ':'共 ')+amount(m.amount)+' USDT';
+  const last='最近转入 '+china(m.lastAt)+'（北京时间） · '+amount(m.lastAmount)+' USDT';
+  return {status:m.partial?'有转入（记录不全）':'有转入',label,total,last,detail:[label,total,last].join(' · ')};
+}
+function marginBadge(row) {
+  const note=marginInfo(row);
+  if (note.label) return `<span class="margin-flag" title="${esc(note.detail)}">${note.label}</span>`;
+  if (row.metrics.margin===null) return `<div class="sub margin-missing">${note.detail}</div>`;
+  return '';
+}
+function marginDetail(row) {
+  const note=marginInfo(row);
+  if (!note.label) return `<p class="margin-info">${activePeriod()} 天 · ${note.detail}</p>`;
+  return `<div class="margin-info has-margin"><b>${note.label}</b> · ${note.total}
+    <div>${note.last}</div></div>`;
+}
 function focusPanel(row) {
   const m=row.metrics;
   const shortHistory=row.start && Date.parse(snap.capturedAt)-row.start<state.period*86400000;
@@ -195,6 +221,7 @@ function focusPanel(row) {
     <div class="arrows"><button data-step="-1" aria-label="上一名">‹</button><button data-step="1" aria-label="下一名">›</button></div>
   </div>
   <div class="roi"><span>${state.period} 天收益率</span><b class="${tone(m.roi)}">${percent(m.roi)}</b><span class="warning-text">${note}</span></div>
+  ${m.margin?.count?`<div class="margin-focus">${marginBadge(row)} ${marginInfo(row).total}</div>`:''}
   ${makePlot(m,true)}
   <div class="bottom-line"><span>最大回撤 <b>${fmt(m.mdd)}%</b></span>${hasOpeningData(row)?`<button class="link" data-review="${row.id}">风格点评</button>`:'<span>无开仓数据，不评价</span>'}<button class="link" data-open="${row.id}">查看详情 →</button></div>`;
 }
@@ -230,7 +257,7 @@ function table() {
     const m=r.metrics;
     return `<tr data-open="${r.id}">
       <td><div class="rank"><span>${r.rank}</span>${rankChange(r,prior)}</div></td>
-      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}${r.id===snap.futures.pinnedId || (state.kind==='projects' && r.id===snap.futures.projectPinnedId)?' · 固定观察':''}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div></td>
+      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}${r.id===snap.futures.pinnedId || (state.kind==='projects' && r.id===snap.futures.projectPinnedId)?' · 固定观察':''}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div>${marginBadge(r)}</td>
       <td class="amount"><b>${fmt(r.amount,0)}</b><div class="track"><i style="width:${r.amount/(rows[0].amount||1)*100}%"></i></div></td>
       <td class="trend">${makePlot(m)}${lag(m)?`<small class="warning-text">${lag(m)}</small>`:''}</td>
       <td class="${tone(m.roi)}"><b>${percent(m.roi)}</b></td>
@@ -249,7 +276,7 @@ function table() {
       <thead><tr><th>排名</th><th>带单员 / 跟单人数</th><th>${scales[state.scale]} ↓</th><th>收益走势</th><th>${state.period} 天收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th></th></tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table></div>
-    <div class="fine">点击行查看全部周期和币安原页。规模与人数取自快照时点，业绩按币安 ${state.period} 天口径显示。</div>
+    <div class="fine">点击行查看各周期业绩和币安原页。规模与人数取自快照时点。${rows[0].metrics.margin===undefined?'该快照未采集保证金转入记录。':'“补保证金”指近 '+state.period+' 天内带单账户追加转入 USDT，转入原因未知。点击行查看累计金额和最近一笔。'}</div>
   </section>`;
 }
 const histories=new Map();
@@ -277,6 +304,7 @@ function showProfile(id) {
   modal.innerHTML=`<div class="section-head"><div><div class="eyebrow">合约 · ${esc(types[row.type]||'其他')} · 第 ${row.rank} 名</div><h2 id="profile-name">${esc(row.name)}${badge(id)}</h2></div>
     <button aria-label="关闭" id="close">×</button></div>
     <div class="stats">${fields.map(([label,value])=>`<div>${label}<b>${value}</b></div>`).join('')}</div>
+    ${marginDetail(row)}
     <div class="scroll"><table><thead><tr><th>周期</th><th>收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th>走势</th></tr></thead>
       <tbody>${(page()==='style'?[90]:periods).map(n=>{
         const m=row.windows[n];
@@ -295,10 +323,12 @@ function showProfile(id) {
   $('#close').onclick=()=>modal.close();
 }
 function download() {
-  const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','手动策略标记','类型','币安项目','跟单者总资产(USDT)','项目总资产(USDT)','跟单人数','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)']];
+  const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','手动策略标记','类型','币安项目','跟单者总资产(USDT)','项目总资产(USDT)','跟单人数','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)','周期内补保证金','已核实转入笔数','已核实转入金额(USDT)','最近转入(北京时间)','最近转入金额(USDT)']];
   for (const r of rows) {
     const m=r.metrics;
-    csv.push([snap.date,'合约',kinds[state.kind],scales[state.scale],r.rank,r.name,strategy(r.id),types[r.type],official(r.id),r.copyAum,r.aum,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl]);
+    const a=m.margin;
+    csv.push([snap.date,'合约',kinds[state.kind],scales[state.scale],r.rank,r.name,strategy(r.id),types[r.type],official(r.id),r.copyAum,r.aum,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl,
+      marginInfo(r).status,a?.count,a?.amount,a?.lastAt?china(a.lastAt):'',a?.lastAmount]);
   }
   const encode=v=>'"'+(typeof v==='string' && /^[\s]*[=+\-@]/.test(v)?"'":'')+String(v??'').replaceAll('"','""')+'"';
   const a=document.createElement('a');
@@ -316,6 +346,8 @@ function about() {
     <p>自 12 月 31 日起，剔除「爽翻天」私域，保留其公域参选。项目榜另固定纳入「Alpha猎手2026」公域。其余名额按规模选取，带单员榜和项目榜各保留 10 项，按入选后的实际规模排序。</p>
     <p>默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。保留满员项目，关闭智能筛选。前三占比为名单内前三名规模之和除以全部十项合计。</p>
     <p>带单员榜按币安披露的项目关联去重，除固定项目外每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。</p>
+    <h3>补保证金备注</h3><p>从快照采集时刻往前滚动计算所选天数，7 天即 168 小时。仅统计币安公开转账记录中转入该带单账户的追加资金（LEAD_DEPOSIT，USDT）。排除初始投入、手续费充值和跟单者资金，转出不抵扣。金额为累计转入，无法据此判断是否因亏损追加或分配给某个仓位。</p>
+    <p>标注“至少”时，笔数与金额仅含已核实的部分。私域、未取得记录和未采集转账的历史快照均无法确认是否转入。备注按合约项目分别统计，不影响排名。</p>
     <h3>风格与跟单判断</h3><p>每个合约项目单独判断，公域、私域不共用结论。只评价近 90 天内有可核实开仓记录的项目。样本需能核对开仓时间、品种、方向、开仓均价和峰值持仓量。未取得记录或只有窗口前开出的旧仓时显示“不评价”，不沿用旧点评。已有开仓数据但尚未撰写点评时显示“待点评”。</p>
     <p>跟单偏好默认“均衡”，兼顾交易优势、回撤修复和执行难度。“稳健”优先控制回撤与资金占用。“进取”接受更大的净值波动，更重视入场逻辑与执行效率。切换偏好时，只改变跟单判断与理由。实际回撤、风险风格、开仓评价和马丁标记保持一致。</p>
     <p>评价采用注明日期的近 90 天资料，不足 90 天按实际记录。滚动数据随采集更新，文字结论保留评价日期。交易活跃或曾经快速回本都不能单独证明长期盈利能力。</p>

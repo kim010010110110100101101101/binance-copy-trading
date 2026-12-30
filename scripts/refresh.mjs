@@ -2,7 +2,7 @@ import { mkdir, writeFile, rename } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { periods, scales, chinaDay, metrics, topTen, validate, idOk, pinnedId, projectPinnedId, isExcluded } from './core.mjs';
-import { collectStyle } from './style-source.mjs';
+import { collectSupplements } from './style-source.mjs';
 
 const root = 'https://www.binance.com/bapi/futures/v1/friendly/future/';
 const leaderboard = 'copy-trade/home-page/query-list';
@@ -109,8 +109,7 @@ async function collectFutures() {
 }
 
 const futures = await collectFutures();
-await collectStyle(futures.profiles);
-const capturedAt = new Date().toISOString();
+const capturedAt = await collectSupplements(futures.profiles);
 const date = chinaDay(capturedAt);
 const snapshot = validate({date,futures,capturedAt});
 const path = 'docs/data/days/' + date + '.json';

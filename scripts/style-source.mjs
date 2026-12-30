@@ -1,9 +1,12 @@
 import { setTimeout as wait } from 'node:timers/promises';
+import { periods } from './core.mjs';
+import { readTransfers, marginStats } from './margin.mjs';
 const days = 90;
 
 const root = 'https://www.binance.com/bapi/futures/v1/';
 const detail = 'public/future/copy-trade/lead-portfolio/performance';
 const history = 'friendly/future/copy-trade/lead-portfolio/position-history';
+const transfers = 'friendly/future/copy-trade/lead-portfolio/transfer-history';
 const pageSize = 100;
 const pageLimit = 5;
 
@@ -96,7 +99,7 @@ async function optional(path,body) {
   return {};
 }
 
-export async function collectStyle(profiles) {
+export async function collectSupplements(profiles) {
   const deadline=Date.now()+240000;
   let stopped=false,misses=0;
   const tasks=[];
@@ -128,6 +131,21 @@ export async function collectStyle(profiles) {
       });
     }
   }
+  const histories=new Map();
+  for (const [id,p] of Object.entries(profiles)) {
+    if (p.type==='PRIVATE') continue;
+    tasks.push(async()=>{
+      const data=await readTransfers(id,async body=>{
+        if (body.pageNumber>1) await wait(160);
+        if (stopped || Date.now()>=deadline) return null;
+        const result=await optional(transfers,body);
+        if (result.stop) stopped=true;
+        if (!result.data) misses++;
+        return result.data;
+      });
+      histories.set(id,data);
+    });
+  }
   const worker=async()=>{
     while (!stopped && Date.now()<deadline && tasks.length) {
       await tasks.shift()();
@@ -135,6 +153,11 @@ export async function collectStyle(profiles) {
     }
   };
   await Promise.all([worker(),worker()]);
-  console.log('风格数据',Object.keys(profiles).length,'个合约项目，未取得的请求',misses+tasks.length);
-  if (misses||tasks.length) console.warn('部分风格数据不可用，保留各项目已取得的指标。');
+  const now=Date.now();
+  for (const [id,p] of Object.entries(profiles)) {
+    for (const n of periods) p.windows[n].margin=marginStats(histories.get(id),n,now,p.start);
+  }
+  console.log('风格及转账数据',Object.keys(profiles).length,'个合约项目，未取得的请求',misses+tasks.length);
+  if (misses||tasks.length) console.warn('部分补充数据不可用，保留各项目已取得的指标。');
+  return new Date(now).toISOString();
 }
