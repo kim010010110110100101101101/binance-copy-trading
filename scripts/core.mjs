@@ -7,10 +7,13 @@ export const idOk = id => typeof id === 'string' && /^\d{10,25}$/.test(id);
 
 // 昵称可变或重名。固定观察 btc猥琐发育别浪，排除爽翻翻及其关联合约项目。
 export const pinnedId = '5367096725678759425';
+// 项目榜额外固定 Alpha猎手2026 公域。仅排除爽翻天私域，保留同一人的公域。
+export const projectPinnedId = '5152672783936404993';
+const excludedProjectId = '5305676723349594113';
 const excludedIds = new Set(['5261429206216458753','5341886042656252161']);
-export const isExcluded = family => family.some(id=>excludedIds.has(id));
+export const isExcluded = (id,family) => id===excludedProjectId || family.some(key=>excludedIds.has(key));
 
-export function topTen(list, scale, links, pinned) {
+export function topTen(list, scale, links, pinned, projectPin) {
   const seen = new Set();
   const traders = [];
   const projects = [];
@@ -26,7 +29,7 @@ export function topTen(list, scale, links, pinned) {
     amounts.set(id,row[scale]);
     const family = links.get(id);
     assert(family?.includes(id), '缺少项目关联');
-    if (isExcluded(family)) {
+    if (isExcluded(id,family)) {
       assert(row!==pinned, '固定观察项目与排除名单冲突');
       continue;
     }
@@ -36,8 +39,18 @@ export function topTen(list, scale, links, pinned) {
     if (traders.length === 10) break;
   }
   assert.equal(traders.length,10,'去重后不足 10 人');
+  // 项目榜单独补入指定项目，不改变带单员榜的入选规则。
+  const selected = projects.slice(0,10);
+  if (projectPin) {
+    const id = projectPin.leadPortfolioId;
+    const family = links.get(id);
+    assert(idOk(id) && family?.includes(id) && !isExcluded(id,family), '项目榜固定项目无效');
+    assert(Number.isFinite(projectPin[scale]) && projectPin[scale]>=0, '固定项目规模缺失');
+    if (!selected.includes(id)) selected[9]=id;
+    amounts.set(id,projectPin[scale]);
+  }
   const byScale = (a,b)=>amounts.get(b)-amounts.get(a);
-  return {traders:traders.sort(byScale),projects:projects.slice(0,10).sort(byScale)};
+  return {traders:traders.sort(byScale),projects:selected.sort(byScale)};
 }
 
 export function metrics(row, days) {
@@ -58,19 +71,21 @@ export function metrics(row, days) {
 export function validate(snapshot) {
   assert.equal(snapshot.date,chinaDay(snapshot.capturedAt));
   assert.deepEqual(Object.keys(snapshot).sort(),['capturedAt','date','futures'],'仅接受合约快照');
-  const {boards,profiles,pinnedId:fixed} = snapshot.futures;
+  const {boards,profiles,pinnedId:fixed,projectPinnedId:projectPin} = snapshot.futures;
   for (const scale of Object.keys(scales)) {
     for (const kind of ['traders','projects']) {
       const ids = boards[scale][kind];
       assert.equal(ids.length,10);
       assert.equal(new Set(ids).size,10);
       if (fixed) assert(ids.includes(fixed), '榜单缺少固定观察项目');
+      if (projectPin && kind==='projects') assert(ids.includes(projectPin), '项目榜缺少固定观察项目');
       const seen = new Set();
       let previous = Infinity;
       for (const id of ids) {
         const p = profiles[id];
         assert(idOk(id) && p.name?.trim() && p.links.includes(id) && p.links.every(idOk));
-        if (fixed) assert(!isExcluded(p.links), '榜单含已排除的带单员');
+        if (fixed) assert(!p.links.some(key=>excludedIds.has(key)), '榜单含已排除的带单员');
+        if (projectPin) assert(id!==excludedProjectId, '榜单含已排除的私域项目');
         assert(Number.isFinite(p[scale]) && p[scale] >= 0 && p[scale] <= previous);
         previous = p[scale];
         if (kind === 'traders') {

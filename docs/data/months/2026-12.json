@@ -1,6 +1,6 @@
 {
   "date": "2026-12-31",
-  "capturedAt": "2026-12-30T21:28:05.559Z",
+  "capturedAt": "2026-12-30T23:48:28.156Z",
   "futures": {
     "copyAum": [
       {
@@ -8,24 +8,24 @@
         "id": "4794150057005208320",
         "name": "Btc星辰",
         "type": "PRIVATE",
-        "amount": 8186558.50622247,
+        "amount": 8115364.64029557,
         "followers": 698
       },
       {
         "rank": 2,
-        "id": "5075281354358777856",
-        "name": "熬鹰资本",
-        "type": "PUBLIC",
-        "amount": 5037694.99451515,
-        "followers": 1000
-      },
-      {
-        "rank": 3,
         "id": "5170016259600335617",
         "name": "爽翻天",
         "type": "PUBLIC",
-        "amount": 4569487.21588227,
-        "followers": 983
+        "amount": 4433925.25627857,
+        "followers": 981
+      },
+      {
+        "rank": 3,
+        "id": "5075281354358777856",
+        "name": "熬鹰资本",
+        "type": "PUBLIC",
+        "amount": 3840615.46037915,
+        "followers": 1000
       },
       {
         "rank": 4,
@@ -40,47 +40,47 @@
         "id": "5140488422016171264",
         "name": "富一次就足够",
         "type": "SIGNAL",
-        "amount": 2733620.43947317,
-        "followers": 274
+        "amount": 2758550.61567679,
+        "followers": 276
       },
       {
         "rank": 6,
-        "id": "5289608959515124481",
-        "name": "鎏渊",
-        "type": "PRIVATE",
-        "amount": 1642284.74748154,
-        "followers": 397
+        "id": "5008273081378616064",
+        "name": "1000万u之路目前盈利十七万多u",
+        "type": "PUBLIC",
+        "amount": 1535705.66322415,
+        "followers": 1000
       },
       {
         "rank": 7,
         "id": "5324565621480218113",
         "name": "超爽",
         "type": "PUBLIC",
-        "amount": 1612825.36966564,
-        "followers": 835
+        "amount": 1514823.68351007,
+        "followers": 831
       },
       {
         "rank": 8,
-        "id": "5008273081378616064",
-        "name": "1000万u之路目前盈利十七万多u",
-        "type": "PUBLIC",
-        "amount": 1513495.09989491,
-        "followers": 998
-      },
-      {
-        "rank": 9,
         "id": "5193788577179792640",
         "name": "一年赚10倍",
         "type": "PUBLIC",
-        "amount": 1428832.31826082,
-        "followers": 730
+        "amount": 1431576.91683085,
+        "followers": 728
+      },
+      {
+        "rank": 9,
+        "id": "5289608959515124481",
+        "name": "鎏渊",
+        "type": "PRIVATE",
+        "amount": 1335502.71517853,
+        "followers": 397
       },
       {
         "rank": 10,
         "id": "5367096725678759425",
         "name": "btc猥琐发育别浪",
         "type": "PUBLIC",
-        "amount": 72407.30006,
+        "amount": 75661.41097957,
         "followers": 90
       }
     ],
@@ -90,7 +90,7 @@
         "id": "4794150057005208320",
         "name": "Btc星辰",
         "type": "PRIVATE",
-        "amount": 8536327.84013961,
+        "amount": 8463710.29281971,
         "followers": 698
       },
       {
@@ -98,7 +98,7 @@
         "id": "5075281354358777856",
         "name": "熬鹰资本",
         "type": "PUBLIC",
-        "amount": 6964453.55795727,
+        "amount": 5276245.15779691,
         "followers": 1000
       },
       {
@@ -106,8 +106,8 @@
         "id": "5170016259600335617",
         "name": "爽翻天",
         "type": "PUBLIC",
-        "amount": 4586470.12729187,
-        "followers": 983
+        "amount": 4450259.07171888,
+        "followers": 981
       },
       {
         "rank": 4,
@@ -122,47 +122,47 @@
         "id": "5140488422016171264",
         "name": "富一次就足够",
         "type": "SIGNAL",
-        "amount": 2817446.07863571,
-        "followers": 274
+        "amount": 2844604.08333479,
+        "followers": 276
       },
       {
         "rank": 6,
-        "id": "5289608959515124481",
-        "name": "鎏渊",
-        "type": "PRIVATE",
-        "amount": 1858499.098625,
-        "followers": 397
-      },
-      {
-        "rank": 7,
         "id": "4532994172262753536",
         "name": "Sky株式会社",
         "type": "PUBLIC",
-        "amount": 1777931.44023525,
-        "followers": 516
+        "amount": 1817089.03999833,
+        "followers": 518
+      },
+      {
+        "rank": 7,
+        "id": "5008273081378616064",
+        "name": "1000万u之路目前盈利十七万多u",
+        "type": "PUBLIC",
+        "amount": 1600558.86023044,
+        "followers": 1000
       },
       {
         "rank": 8,
         "id": "5324565621480218113",
         "name": "超爽",
         "type": "PUBLIC",
-        "amount": 1614716.62752059,
-        "followers": 835
+        "amount": 1516584.53912615,
+        "followers": 831
       },
       {
         "rank": 9,
-        "id": "5008273081378616064",
-        "name": "1000万u之路目前盈利十七万多u",
-        "type": "PUBLIC",
-        "amount": 1577016.47391433,
-        "followers": 998
+        "id": "5289608959515124481",
+        "name": "鎏渊",
+        "type": "PRIVATE",
+        "amount": 1482567.95396599,
+        "followers": 397
       },
       {
         "rank": 10,
         "id": "5367096725678759425",
         "name": "btc猥琐发育别浪",
         "type": "PUBLIC",
-        "amount": 84128.13247263,
+        "amount": 88095.79360219,
         "followers": 90
       }
     ]

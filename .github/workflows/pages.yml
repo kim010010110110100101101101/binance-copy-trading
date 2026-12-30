@@ -4,9 +4,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # 北京时间 21:17，23:17 仅补缺
-    - cron: '17 13 * * *'
-    - cron: '17 15 * * *'
+    # 每小时第 17 分钟运行，避开整点高峰
+    - cron: '17 * * * *'
 permissions:
   contents: write
   pages: write
@@ -28,14 +27,7 @@ jobs:
           node-version: 24
       - name: 获取币安榜单
         if: github.event_name != 'push' || contains(github.event.head_commit.message, '[refresh-data]')
-        env:
-          SCHEDULE: ${{ github.event.schedule }}
-        run: |
-          if [ "$SCHEDULE" = '17 15 * * *' ]; then
-            npm run refresh -- --if-missing
-          else
-            npm run refresh
-          fi
+        run: npm run refresh
       - name: 重建归档、离线页并测试
         run: npm test
       - name: 保存完整快照和月榜

@@ -206,7 +206,7 @@ function styleData(row) {
   return `<div class="reading"><h3>90 天风险数据 · ${snap.date}</h3>
       <div class="ins-tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>
       <div class="ins-numbers">${stats.map(([k,v,color])=>`<div>${k}<b class="${color}">${v}</b></div>`).join('')}</div>
-      <p class="ins-note">每日更新。单日指标只统计项目启动后可比较的完整 UTC 日变化。${esc(lag(m))}</p>
+      <p class="ins-note">数据随采集更新。单日指标只统计项目启动后可比较的完整 UTC 日变化。${esc(lag(m))}</p>
     </div>
     ${risk.n?`<div class="path-stats">
       <div>净值创新高<b>${risk.highs} / ${risk.n} 天</b></div>

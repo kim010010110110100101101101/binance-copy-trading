@@ -230,7 +230,7 @@ function table() {
     const m=r.metrics;
     return `<tr data-open="${r.id}">
       <td><div class="rank"><span>${r.rank}</span>${rankChange(r,prior)}</div></td>
-      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}${r.id===snap.futures.pinnedId?' · 固定观察':''}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div></td>
+      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}${r.id===snap.futures.pinnedId || (state.kind==='projects' && r.id===snap.futures.projectPinnedId)?' · 固定观察':''}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div></td>
       <td class="amount"><b>${fmt(r.amount,0)}</b><div class="track"><i style="width:${r.amount/(rows[0].amount||1)*100}%"></i></div></td>
       <td class="trend">${makePlot(m)}${lag(m)?`<small class="warning-text">${lag(m)}</small>`:''}</td>
       <td class="${tone(m.roi)}"><b>${percent(m.roi)}</b></td>
@@ -311,13 +311,14 @@ function download() {
 function about() {
   return `<section class="panel about">
     <div class="eyebrow"><i></i>数据与更新</div><h1>数据口径</h1>
-    <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每日 21:17 采集，23:17 补查，GitHub 调度可能延迟。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
-    <h3>规模和名次</h3><p>自 2026 年 12 月 30 日起，两种规模口径均固定纳入「btc猥琐发育别浪」的公域项目，排除「爽翻翻」及其关联合约项目。其余 9 席按规模选取，名次按入选后的实际规模排序。此前快照保留当日规模前十。</p>
+    <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每小时第 17 分钟计划采集，GitHub 调度可能延迟或跳过。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
+    <h3>规模和名次</h3><p>自 2026 年 12 月 30 日起，两种规模口径均固定纳入「btc猥琐发育别浪」的公域项目，排除「爽翻翻」及其关联合约项目。此前快照保留当日规模前十。</p>
+    <p>自 12 月 31 日起，剔除「爽翻天」私域，保留其公域参选。项目榜另固定纳入「Alpha猎手2026」公域。其余名额按规模选取，带单员榜和项目榜各保留 10 项，按入选后的实际规模排序。</p>
     <p>默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。保留满员项目，关闭智能筛选。前三占比为名单内前三名规模之和除以全部十项合计。</p>
     <p>带单员榜按币安披露的项目关联去重，除固定项目外每人只计规模最大的合约项目。同名不会自动合并。项目榜按项目 ID 独立排名，包含币安公开列出的公域、私域和信号项目。</p>
     <h3>风格与跟单判断</h3><p>每个合约项目单独判断，公域、私域不共用结论。只评价近 90 天内有可核实开仓记录的项目。样本需能核对开仓时间、品种、方向、开仓均价和峰值持仓量。未取得记录或只有窗口前开出的旧仓时显示“不评价”，不沿用旧点评。已有开仓数据但尚未撰写点评时显示“待点评”。</p>
     <p>跟单偏好默认“均衡”，兼顾交易优势、回撤修复和执行难度。“稳健”优先控制回撤与资金占用。“进取”接受更大的净值波动，更重视入场逻辑与执行效率。切换偏好时，只改变跟单判断与理由。实际回撤、风险风格、开仓评价和马丁标记保持一致。</p>
-    <p>评价采用注明日期的近 90 天资料，不足 90 天按实际记录。滚动数据每日更新，文字结论保留评价日期。交易活跃或曾经快速回本都不能单独证明长期盈利能力。</p>
+    <p>评价采用注明日期的近 90 天资料，不足 90 天按实际记录。滚动数据随采集更新，文字结论保留评价日期。交易活跃或曾经快速回本都不能单独证明长期盈利能力。</p>
     <p>风险风格综合考虑回撤深度、急跌频率、同向仓位重叠和逆势加仓。由相对克制、偏进取、激进到极度激进，表示观察到的风险依次增大。资料不足时单独说明。开仓评价侧重仓位分配和退出纪律，不能由已平仓胜率推断入场时机。</p>
     <p>“优先考虑”表示相同偏好下值得先比较，仍需满足文中的跟单条件。“可试跟”适合在限定的风险额度内验证。“先做模拟”表示需要先核实执行偏差或观察策略持续性。“不建议跟”表示与所选偏好不符，或仓位风险过大。以上是定性判断，不能保证收益或限制最大损失。</p>
     <h3>90 天风险数据</h3><p>胜率按币安盈利笔数除以总笔数计算，0 笔留空。交易量占比不能代表持仓权重。“其他”合并前四个品种以外的交易量。项目不足 90 天时，频率按已运行天数向上取整估算。</p>
@@ -328,7 +329,7 @@ function about() {
     <p>单日变化按相邻两日净值之比减 1 计算，排除项目启动前、日期不连续和采集当天的未完成数据。跌幅达到 10% 的天数与可比较的天数一起显示。相关性只采用共同日期的日变化计算 Pearson 系数，不能推断交易指令相同。</p>
     <p>从窗口首个可用净值起算，严格超过此前高点才算创新高。回撤至少 10% 的天数按当日净值与截至当日的最高值比较，区别于单日跌幅。连续低于前高的天数在收复前高或数据中断时重新计数，包含期末仍未收复的区间。</p>
     <h3>策略标记</h3><p>“马丁”表示人工确认，“疑似马丁”表示公开成交曾多次出现浮亏时放大仓位，尚无法确认交易规则。未标记表示没有标注。标签由人工维护，币安未提供策略认证。点名字可看依据或在本机修改。</p>
-    <p>标签按合约项目 ID 匹配，复盘时也显示当前标记。每日更新不会改动${external(repo+'/blob/main/docs/'+manualPath,'共享名单')}。本机选择优先，选择“沿用共享名单”可恢复默认显示。</p>
+    <p>标签按合约项目 ID 匹配，复盘时也显示当前标记。自动更新不会改动${external(repo+'/blob/main/docs/'+manualPath,'共享名单')}。本机选择优先，选择“沿用共享名单”可恢复默认显示。</p>
     <h3>周期和历史</h3><p>规模与人数为采集时点值。收益率、最大回撤、带单及跟单者盈亏取自币安的 7、30、90、180、365 天窗口。曲线来自各期 ROI 序列。项目可能不满一个完整周期，个别序列会滞后。缺失值显示为 “—”。</p>
     <p>北京时间每个自然日保留最后一份完整快照。月榜使用当月最后一个有记录的日期，月内持续更新。日榜对比上一采集日，月榜对比上一归档月。“新进”仅代表上期未入选。缺少记录的日期不作推算。</p>
     <h3>来源与文件</h3><div class="links">${external(source,'币安合约')}${external(repo+'/actions/workflows/pages.yml','更新日志')}${external(repo+'/tree/main/docs/data/months','月榜 JSON')}</div>
@@ -368,14 +369,14 @@ async function render() {
   const [data,prior]=await Promise.all([day(date),day(oldDate)]);
   if (token!==serial) return;
   snap=data; previous=prior;
-  const overdue=Date.now()-Date.parse(latest.capturedAt)>36*3600000;
+  const overdue=Date.now()-Date.parse(latest.capturedAt)>3*3600000;
   const historical=date!==index.latest;
   const dateOptions=Object.fromEntries(index.days.slice().reverse().map(d=>[d,d]));
   $('#asof').innerHTML=`<i class="dot ${overdue||historical?'amber':''}"></i>
     <span>${local?'离线':historical?'复盘':'截至'}</span>
     ${['daily','style'].includes(current)&&!local?`<select id="date" aria-label="选择快照日期">${options(dateOptions,date)}</select>`:`<strong>${date}</strong>`}
     ${historical?'<button class="link" id="latest">最新</button>':''}`;
-  $('#warning').textContent=[overdue?'最新快照已超过 36 小时，请查看更新日志。':'',tagsUnavailable?'共享策略名单暂不可用，仅显示本机标记。':''].join('');
+  $('#warning').textContent=[overdue?(local?'离线快照已超过 3 小时，可重新下载最新版本。':'最新快照已超过 3 小时，请查看更新日志。'):'',tagsUnavailable?'共享策略名单暂不可用，仅显示本机标记。':''].join('');
   if (current==='about') {
     $('#content').innerHTML=about();
     return;

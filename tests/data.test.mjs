@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { archive, chinaDay, topTen, validate, metrics, idOk, pinnedId } from '../scripts/core.mjs';
+import { archive, chinaDay, topTen, validate, metrics, idOk, pinnedId, projectPinnedId } from '../scripts/core.mjs';
 const read = f=>JSON.parse(readFileSync('docs/data/'+f+'.json'));
 const index = read('index');
 
@@ -46,12 +46,34 @@ test('固定项目即使在规模榜外也入选，排除项目及关联项目�
   }
 });
 
+test('仅排除爽翻天私域，项目榜固定席位不挤占带单员榜',()=>{
+  const priv='5305676723349594113', pub='5170016259600335617';
+  const ids=[priv,pub,...Array.from({length:10},(_,i)=>String(10000000000+i))];
+  const rows=ids.map((leadPortfolioId,i)=>({leadPortfolioId,aum:100-i}));
+  const links=new Map([...ids,pinnedId,projectPinnedId].map(id=>[id,[id]]));
+  for (const id of [priv,pub]) links.set(id,[priv,pub]);
+  const pinned={leadPortfolioId:pinnedId,aum:1};
+  const hunter={leadPortfolioId:projectPinnedId,aum:2};
+  const board=topTen(rows,'aum',links,pinned,hunter);
+  assert.deepEqual(board.traders,[...ids.slice(1,10),pinnedId]);
+  assert.deepEqual(board.projects,[...ids.slice(1,9),projectPinnedId,pinnedId]);
+  // 若新项目自然上榜，应按实际规模排序且只占一个项目席位。
+  hunter.aum=98.5;
+  const ranked=topTen(rows.toSpliced(2,0,hunter),'aum',links,pinned,hunter);
+  assert.deepEqual(ranked.projects,[pub,projectPinnedId,...ids.slice(2,9),pinnedId]);
+  assert.deepEqual(ranked.traders,ranked.projects);
+});
+
 test('最新两种规模的带单员榜和项目榜均执行观察名单规则',()=>{
   const data=read('days/'+index.latest);
   const {profiles,boards}=data.futures;
   assert.equal(data.futures.pinnedId,'5367096725678759425');
+  assert.equal(data.futures.projectPinnedId,'5152672783936404993');
+  assert.equal(profiles[projectPinnedId].type,'PUBLIC');
+  assert(!profiles['5305676723349594113']);
   assert(!profiles['5261429206216458753']);
   for (const board of Object.values(boards)) {
+    assert(board.projects.includes(projectPinnedId));
     for (const ids of [board.traders,board.projects]) {
       assert(ids.includes(pinnedId));
       assert(!ids.some(id=>profiles[id].links.includes('5261429206216458753')));
