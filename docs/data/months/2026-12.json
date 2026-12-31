@@ -1,6 +1,6 @@
 {
   "date": "2026-12-31",
-  "capturedAt": "2026-12-31T06:02:53.812Z",
+  "capturedAt": "2026-12-31T06:22:07.710Z",
   "futures": {
     "aum": [
       {
@@ -8,17 +8,17 @@
         "id": "4794150057005208320",
         "name": "Btc星辰",
         "type": "PRIVATE",
-        "amount": 8372278.40686266,
+        "amount": 8398773.90445644,
         "followers": 696,
-        "marginBalance": 342936.87944427
+        "marginBalance": 344061.98687768
       },
       {
         "rank": 2,
         "id": "5170016259600335617",
         "name": "爽翻天",
         "type": "PUBLIC",
-        "amount": 3812178.32956717,
-        "followers": 904,
+        "amount": 3810393.5087019,
+        "followers": 905,
         "marginBalance": 15564.44513037
       },
       {
@@ -26,44 +26,44 @@
         "id": "4751838302089254401",
         "name": "Btc星辰",
         "type": "PUBLIC",
-        "amount": 3401433.88469703,
+        "amount": 3407072.56905822,
         "followers": 500,
-        "marginBalance": 340143.67217709
+        "marginBalance": 340701.49849009
       },
       {
         "rank": 4,
         "id": "5075281354358777856",
         "name": "熬鹰资本",
         "type": "PUBLIC",
-        "amount": 3293875.54958798,
+        "amount": 3385444.7827078,
         "followers": 1000,
-        "marginBalance": 847733.09569483
+        "marginBalance": 875797.81262415
       },
       {
         "rank": 5,
         "id": "5140488422016171264",
         "name": "富一次就足够",
         "type": "SIGNAL",
-        "amount": 3016132.01902919,
-        "followers": 277,
-        "marginBalance": 83544.85529177
+        "amount": 3023699.42048962,
+        "followers": 276,
+        "marginBalance": 83930.08000529
       },
       {
         "rank": 6,
         "id": "4532994172262753536",
         "name": "Sky株式会社",
         "type": "PUBLIC",
-        "amount": 1854274.6137355,
-        "followers": 520,
-        "marginBalance": 509924.77171488
+        "amount": 1852724.04130941,
+        "followers": 522,
+        "marginBalance": 509379.88007002
       },
       {
         "rank": 7,
         "id": "5008273081378616064",
         "name": "1000万u之路目前盈利十七万多u",
         "type": "PUBLIC",
-        "amount": 1588351.77860386,
-        "followers": 996,
+        "amount": 1587712.76238137,
+        "followers": 995,
         "marginBalance": 64947.79040022
       },
       {
@@ -71,8 +71,8 @@
         "id": "5193788577179792640",
         "name": "一年赚10倍",
         "type": "PUBLIC",
-        "amount": 1486967.16858698,
-        "followers": 726,
+        "amount": 1482967.16858698,
+        "followers": 725,
         "marginBalance": 50500
       },
       {
@@ -80,7 +80,7 @@
         "id": "5237550357789132545",
         "name": "500u起家-",
         "type": "PUBLIC",
-        "amount": 1450562.2781717,
+        "amount": 1448071.35395628,
         "followers": 800,
         "marginBalance": 13384.26776789
       },
@@ -98,26 +98,26 @@
         "id": "5310585808641833985",
         "name": "船长2013",
         "type": "PUBLIC",
-        "amount": 1280927.26910747,
+        "amount": 1280833.35650326,
         "followers": 2,
-        "marginBalance": 1280924.91701305
+        "marginBalance": 1280831.00440884
       },
       {
         "rank": 12,
         "id": "5133452281665177088",
         "name": "踢倒丹炉Jason007",
         "type": "PUBLIC",
-        "amount": 1185580.61583253,
+        "amount": 1185466.23592389,
         "followers": 35,
-        "marginBalance": 954022.1038028
+        "marginBalance": 953812.4160028
       },
       {
         "rank": 13,
         "id": "5324565621480218113",
         "name": "超爽",
         "type": "PUBLIC",
-        "amount": 1146334.63100391,
-        "followers": 744,
+        "amount": 1142834.11768773,
+        "followers": 746,
         "marginBalance": 1588.12952023
       },
       {
@@ -125,43 +125,43 @@
         "id": "5346728171978018817",
         "name": "偶尔亏钱-经常偶尔",
         "type": "PUBLIC",
-        "amount": 1111539.30405464,
+        "amount": 1114595.02410604,
         "followers": 22,
-        "marginBalance": 1108692.6383362
+        "marginBalance": 1111744.82755124
       },
       {
         "rank": 15,
         "id": "5108371059752839168",
         "name": "鎏渊",
         "type": "PUBLIC",
-        "amount": 977869.86047732,
+        "amount": 978503.86705265,
         "followers": 600,
-        "marginBalance": 100787.55082635
+        "marginBalance": 102872.42934435
       },
       {
         "rank": 16,
-        "id": "5187466338239440897",
-        "name": "UsGguiY",
-        "type": "PUBLIC",
-        "amount": 934755.63083938,
-        "followers": 58,
-        "marginBalance": 905571.18473217
-      },
-      {
-        "rank": 17,
         "id": "4788776444236355328",
         "name": "星辰社区-意钦",
         "type": "PUBLIC",
-        "amount": 926065.25675693,
+        "amount": 930936.61327025,
         "followers": 1000,
-        "marginBalance": 20081.00099585
+        "marginBalance": 20218.45831009
+      },
+      {
+        "rank": 17,
+        "id": "5187466338239440897",
+        "name": "UsGguiY",
+        "type": "PUBLIC",
+        "amount": 930096.09000395,
+        "followers": 58,
+        "marginBalance": 901016.07717517
       },
       {
         "rank": 18,
         "id": "4908633203782592768",
         "name": "玄冥二老",
         "type": "PUBLIC",
-        "amount": 925468.48505792,
+        "amount": 925563.48505792,
         "followers": 800,
         "marginBalance": 8039.27115035
       },
@@ -170,18 +170,18 @@
         "id": "5152672783936404993",
         "name": "Alpha猎手2026",
         "type": "PUBLIC",
-        "amount": 760057.53216417,
+        "amount": 760471.02701204,
         "followers": 1000,
-        "marginBalance": 2719.71696122
+        "marginBalance": 2723.45438468
       },
       {
         "rank": 20,
         "id": "5367096725678759425",
         "name": "btc猥琐发育别浪",
         "type": "PUBLIC",
-        "amount": 82401.70149992,
+        "amount": 81969.0993747,
         "followers": 76,
-        "marginBalance": 12923.57701829
+        "marginBalance": 12848.88267886
       }
     ]
   }
