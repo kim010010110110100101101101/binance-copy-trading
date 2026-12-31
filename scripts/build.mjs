@@ -14,6 +14,7 @@ await mkdir(dir+'history',{recursive:true});
 for (const date of index.days) {
   const snapshot = validate(JSON.parse(await readFile(dir+'days/'+date+'.json','utf8')));
   assert.equal(snapshot.date,date);
+  if (date===index.latest) index.capturedAt=snapshot.capturedAt;
   // A compact index lets a historical profile load without fetching every ROI curve.
   const {profiles,boards} = snapshot.futures;
   const point = {date,futures:{boards:{},profiles:{}}};
@@ -29,7 +30,7 @@ for (const date of index.days) {
   const summary = {date, capturedAt:snapshot.capturedAt, futures:{}};
   summary.futures.aum = projects.map((id,i)=>{
     const p = profiles[id];
-    return {rank:i+1,id,name:p.name,type:p.type,amount:p.aum,followers:p.count,marginBalance:p.marginBalance};
+    return {rank:i+1,id,name:p.name,type:p.type,amount:p.aum,followers:p.count,marginBalance:p.marginBalance,copyTerms:p.copyTerms};
   });
   await writeFile(dir+'months/'+date.slice(0,7)+'.json',json(summary));
 }

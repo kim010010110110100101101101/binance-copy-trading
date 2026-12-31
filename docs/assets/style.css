@@ -142,6 +142,8 @@ tr:nth-child(3) .rank span{background:#fbeee5;color:#a55828}
 .tag-editor small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
 .sub{font-size:11px;margin-top:2px;color:var(--muted)}
 .sub span{padding-left:8px;border-left:1px solid #d6dfea;margin-left:8px}
+.copy-terms{display:flex;gap:2px 10px;flex-wrap:wrap;max-width:198px;margin-top:3px;font-size:12px;color:var(--muted);white-space:normal}
+.copy-terms b{font-weight:600;color:#294d70}
 .margin-flag{display:inline-block;margin-top:5px;padding:2px 7px;border-radius:5px;color:#683997;background:#f2eafd;font-size:11px;line-height:1.5;font-weight:650}
 .margin-focus{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:12px;color:#683997;margin-bottom:5px}
 .margin-focus .margin-flag{margin:0}
@@ -250,10 +252,12 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
   .outline{font-size:11px;padding:6px 8px;gap:4px}
   h2{font-size:18px}
   .fine{padding:12px 15px}
-  .stats{padding-inline:15px}
+  .stats{padding-inline:15px;display:grid;grid-template-columns:1fr 1fr}
   .stats b{font-size:14px}
   .leaders{font-size:13px}
   .name{max-width:112px}
+  .copy-terms{font-size:11px;max-width:142px;column-gap:7px}
+  .terms-label{display:none}
   .rank{flex-direction:column;gap:1px}
   .rank span{width:22px;height:22px}
   .track{width:86px}

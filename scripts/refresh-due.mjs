@@ -12,6 +12,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const file=readdirSync(dir).filter(f=>/^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().at(-1);
   const capturedAt=file && JSON.parse(readFileSync(dir+file,'utf8')).capturedAt;
   const due=refreshDue(capturedAt);
-  console.error('上次采集',capturedAt??'暂无记录',due?'开始更新':'不足 50 分钟，跳过本次更新');
+  const age=Math.floor((Date.now()-Date.parse(capturedAt))/60_000);
+  console.error('上次采集',capturedAt??'暂无记录',Number.isFinite(age)?'距今 '+age+' 分钟':'',due?'开始更新':'不足 50 分钟，跳过本次更新');
   console.log('due='+due);
 }

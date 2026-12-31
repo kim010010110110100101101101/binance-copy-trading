@@ -127,6 +127,14 @@ export function validate(snapshot) {
     previous = p.aum;
     assert(Number.isSafeInteger(p.count) && p.count >= 0);
     assert(p.marginBalance==null || Number.isFinite(p.marginBalance), '带单保证金余额无效');
+    if (p.copyTerms!=null) {
+      const {fixedAmountMin,fixedRatioMin,profitSharingRate}=p.copyTerms;
+      for (const value of [fixedAmountMin,fixedRatioMin]) {
+        assert(value===null || (Number.isFinite(value) && value>=0), '最低跟单金额无效');
+      }
+      assert(profitSharingRate===null || (Number.isFinite(profitSharingRate) &&
+        profitSharingRate>=0 && profitSharingRate<=100), '抽成比例无效');
+    }
     for (const days of periods) {
       const m = p.windows[days];
       assert(m && ['roi','pnl','mdd'].every(k=>Number.isFinite(m[k])) && Array.isArray(m.series), '业绩周期不全');

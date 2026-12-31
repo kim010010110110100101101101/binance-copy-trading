@@ -74,8 +74,9 @@ const state = {
 };
 const cache = new Map();
 let index, snap, previous, rows, latest, serial=0;
-async function get(path) {
-  const response = await fetch('data/'+path+'.json',{cache:'no-cache'});
+async function get(path,version) {
+  const suffix=version?'?v='+encodeURIComponent(version):'';
+  const response = await fetch('data/'+path+'.json'+suffix,{cache:'no-cache'});
   if (!response.ok) throw Error('HTTP '+response.status);
   return response.json();
 }
@@ -83,7 +84,7 @@ async function day(date) {
   if (!date) return null;
   if (local) return local;
   if (!cache.has(date)) {
-    const data = await get('days/'+date);
+    const data = await get('days/'+date,date===index.latest?index.capturedAt:null);
     if (date!==data.date) throw Error('日期不匹配');
     if (cache.size>6) cache.delete(cache.keys().next().value);
     cache.set(date,data);
@@ -253,6 +254,18 @@ function selectRow(id) {
   interactive(row.metrics.series);
   updateUrl();
 }
+function formatTerms(terms) {
+  const amount=terms?.fixedAmountMin, ratio=terms?.fixedRatioMin, rate=terms?.profitSharingRate;
+  const number=value=>value==null?'—':value.toLocaleString('en-US',{maximumFractionDigits:8});
+  const minimum=amount===ratio ? number(amount) : `定额 ${number(amount)} · 定比 ${number(ratio)}`;
+  return {minimum,share:rate==null?'—':number(rate)+'%'};
+}
+function termsLine(row) {
+  const {minimum,share}=formatTerms(row.copyTerms);
+  return `<div class="copy-terms" title="最低跟单金额（USDT） · 抽成比例为盈利分润率">
+    <span>最低<span class="terms-label">跟单</span> <b>${minimum}</b></span><span>抽成 <b>${share}</b></span>
+  </div>`;
+}
 function table() {
   const prior=board(previous);
   const title=page()==='monthly' ? state.month.replace('-',' 年 ')+' 月 · 项目规模榜' : '项目规模榜';
@@ -261,7 +274,7 @@ function table() {
     const m=r.metrics;
     return `<tr data-open="${r.id}">
       <td><div class="rank"><span>${r.rank}</span>${rankChange(r,prior)}</div></td>
-      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}${r.id===snap.futures.pinnedId || r.id===snap.futures.projectPinnedId?' · 固定观察':''}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div>${marginBadge(r)}</td>
+      <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}${r.id===snap.futures.pinnedId || r.id===snap.futures.projectPinnedId?' · 固定观察':''}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div>${termsLine(r)}${marginBadge(r)}</td>
       <td class="amount"><b>${fmt(r.aum,0)}</b><div class="track"><i style="width:${r.aum/(rows[0].aum||1)*100}%"></i></div><span class="balance-small">本人 ${fmt(r.marginBalance)}</span></td>
       <td class="own-balance">${fmt(r.marginBalance)}</td>
       <td class="trend">${makePlot(m)}${lag(m)?`<small class="warning-text">${lag(m)}</small>`:''}</td>
@@ -281,7 +294,7 @@ function table() {
       <thead><tr><th>排名</th><th>带单员 / 跟单人数</th><th>${aumLabel} ↓</th><th title="币安披露的该项目带单保证金余额（USDT）">本人带单余额</th><th>收益走势</th><th>${state.period} 天收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th></th></tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table></div>
-    <div class="fine">点击行查看各周期业绩和币安原页。规模与人数取自快照时点。${rows[0].metrics.margin===undefined?'该快照未采集保证金转入记录。':'“补保证金”指近 '+state.period+' 天内带单账户追加转入 USDT，转入原因未知。点击行查看累计金额和最近一笔。'}</div>
+    <div class="fine">点击行查看各周期业绩和币安原页。规模、人数、最低跟单金额和抽成比例均取自快照时点。抽成为带单员的盈利分润比例。未取得的数据以“—”显示。${rows[0].metrics.margin===undefined?'该快照未采集保证金转入记录。':'“补保证金”指近 '+state.period+' 天内带单账户追加转入 USDT，转入原因未知。点击行查看累计金额和最近一笔。'}</div>
   </section>`;
 }
 const histories=new Map();
@@ -305,7 +318,9 @@ async function loadHistory(row,element) {
 function showProfile(id) {
   const row=rows.find(r=>r.id===id);
   const modal=$('#profile');
-  const fields=[[aumLabel,fmt(row.aum)],['本人带单余额',fmt(row.marginBalance)],['跟单人数',fmt(row.count,0)+' / '+fmt(row.capacity,0)]];
+  const {minimum,share}=formatTerms(row.copyTerms);
+  const fields=[[aumLabel,fmt(row.aum)],['本人带单余额',fmt(row.marginBalance)],['跟单人数',fmt(row.count,0)+' / '+fmt(row.capacity,0)],
+    ['最低跟单金额（USDT）',minimum],['抽成比例',share]];
   modal.innerHTML=`<div class="section-head"><div><div class="eyebrow">合约 · ${esc(types[row.type]||'其他')} · 第 ${row.rank} 名</div><h2 id="profile-name">${esc(row.name)}${badge(id)}</h2></div>
     <button aria-label="关闭" id="close">×</button></div>
     <div class="stats">${fields.map(([label,value])=>`<div>${label}<b>${value}</b></div>`).join('')}</div>
@@ -328,11 +343,12 @@ function showProfile(id) {
   $('#close').onclick=()=>modal.close();
 }
 function download() {
-  const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','手动策略标记','类型','币安项目','项目总资产(USDT)','本人带单余额(USDT)','跟单人数','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)','周期内补保证金','已核实转入笔数','已核实转入金额(USDT)','最近转入(北京时间)','最近转入金额(USDT)','近30天交易笔数']];
+  const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','手动策略标记','类型','币安项目','项目总资产(USDT)','本人带单余额(USDT)','跟单人数','跟单人数上限','定额最低跟单金额(USDT)','定比最低跟单金额(USDT)','抽成比例(%)','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)','周期内补保证金','已核实转入笔数','已核实转入金额(USDT)','最近转入(北京时间)','最近转入金额(USDT)','近30天交易笔数']];
   for (const r of rows) {
     const m=r.metrics;
     const a=m.margin;
-    csv.push([snap.date,'合约','项目榜',aumLabel,r.rank,r.name,strategy(r.id),types[r.type],official(r.id),r.aum,r.marginBalance,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl,
+    csv.push([snap.date,'合约','项目榜',aumLabel,r.rank,r.name,strategy(r.id),types[r.type],official(r.id),r.aum,r.marginBalance,r.count,r.capacity,
+      r.copyTerms?.fixedAmountMin,r.copyTerms?.fixedRatioMin,r.copyTerms?.profitSharingRate,state.period,m.roi,m.mdd,m.pnl,m.copierPnl,
       marginInfo(r).status,a?.count,a?.amount,a?.lastAt?china(a.lastAt):'',a?.lastAmount,r.windows[30].orders?.total]);
   }
   saveCsv(csv,[snap.date,'futures','projects','aum',state.period+'D'].join('_'));
@@ -418,6 +434,7 @@ function about() {
     <p>自 2026 年 12 月 31 日起，币安只纳入近 30 天至少有 1 笔交易的合约项目，以币安 30 天业绩中的交易总笔数为准。固定观察项目也适用。零交易项目暂不入榜，按规模顺延补位，恢复交易后可重新参选。切换业绩周期不会改变筛选条件。此前快照保留原名单。</p>
     <p>项目榜按币安披露的项目总资产（AUM）从高到低排序，单位为 USDT。保留满员项目，关闭智能筛选。前三占比为前三个项目的 AUM 之和除以当期全部上榜项目的 AUM 合计。柱高按每组最大值缩放，跨组比较请看柱顶金额。切换分组不影响合计和占比。</p>
     <p>本人带单余额取自币安项目详情的带单保证金余额（marginBalance），仅指该合约项目，单位为 USDT。它是采集时点的余额，切换业绩周期不会改变。未采集或币安未披露时显示“—”。规模榜和项目详情的更新时间可能略有差异。</p>
+    <p>最低跟单金额取自币安项目详情，单位为 USDT。定额、定比两种跟单模式的门槛相同时合并显示，不同时分别列出。抽成比例为带单员从跟单盈利中获得的分润比例。两项均以当期快照为准，历史未采集或未披露时显示“—”。实际跟单条件以币安确认页为准。</p>
     <p>币安日榜、风格点评和月度归档均按合约项目 ID 排名和追踪历史。同一带单员的公域、私域和信号项目分别列出。</p>
     <h3>补保证金备注</h3><p>从快照采集时刻往前滚动计算所选天数，7 天即 168 小时。仅统计币安公开转账记录中转入该带单账户的追加资金（LEAD_DEPOSIT，USDT）。排除初始投入、手续费充值和跟单者资金，转出不抵扣。金额为累计转入，无法据此判断是否因亏损追加或分配给某个仓位。</p>
     <p>标注“至少”时，笔数与金额仅含已核实的部分。私域、未取得记录和未采集转账的历史快照均无法确认是否转入。备注按合约项目分别统计，不影响排名。</p>
@@ -459,6 +476,52 @@ function showError(error) {
   $('#content').innerHTML='<section class="panel about">无法加载完整榜单。<button class="link" id="retry">重新加载</button></section>';
   $('#retry').onclick=()=>location.reload();
 }
+const isOverdue=()=>Date.now()-Date.parse(latest.capturedAt)>3*3600000;
+function showFreshness() {
+  const warning=$('#warning');
+  const overdue=isOverdue();
+  $('#asof .dot')?.classList.toggle('amber',overdue || snap.date!==index.latest);
+  warning.textContent=overdue
+    ? (local?'离线快照已超过 3 小时，可重新下载最新版本。':'最新快照已超过 3 小时。上次采集于 '+china(latest.capturedAt)+'（北京时间）。 ')
+    :'';
+  if (overdue && !local) {
+    const link=document.createElement('a');
+    link.href=repo+'/actions';
+    link.textContent='查看更新日志 ↗';
+    link.target='_blank';
+    link.rel='noopener';
+    warning.append(link);
+  }
+  if (tagsUnavailable) warning.append(' 共享策略名单暂不可用，仅显示本机标记。');
+}
+let checking=false,lastCheck=0;
+async function checkNewSnapshot() {
+  if (local || document.hidden || !snap || checking || $('#profile').open) return;
+  showFreshness();
+  if (Date.now()-lastCheck<60_000) return;
+  checking=true;
+  lastCheck=Date.now();
+  try {
+    const next=await get('index',Math.floor(lastCheck/60_000));
+    if (!(Date.parse(next.capturedAt)>Date.parse(latest.capturedAt))) return;
+    const data=await get('days/'+next.latest,next.capturedAt);
+    // 静态资源分批更新时保留当前页面，等索引和快照匹配再切换。
+    if (data.date!==next.latest || data.capturedAt!==next.capturedAt ||
+        !data.futures?.boards?.aum?.projects?.length || $('#profile').open) return;
+    if (state.date===index.latest) state.date=next.latest;
+    if (state.month===index.latest.slice(0,7)) state.month=next.latest.slice(0,7);
+    index=next;
+    latest=data;
+    cache.clear();
+    histories.clear();
+    cache.set(data.date,data);
+    await render();
+  } catch (error) {
+    console.warn('暂时无法检查新快照',error);
+  } finally {
+    checking=false;
+  }
+}
 async function render() {
   const token=++serial;
   const current=page(),monthly=current==='monthly';
@@ -472,14 +535,13 @@ async function render() {
   const [data,prior]=await Promise.all([day(date),day(oldDate)]);
   if (token!==serial) return;
   snap=data; previous=prior;
-  const overdue=Date.now()-Date.parse(latest.capturedAt)>3*3600000;
   const historical=date!==index.latest;
   const dateOptions=Object.fromEntries(index.days.slice().reverse().map(d=>[d,d]));
-  $('#asof').innerHTML=`<i class="dot ${overdue||historical?'amber':''}"></i>
+  $('#asof').innerHTML=`<i class="dot"></i>
     <span>${local?'离线':historical?'复盘':'截至'}</span>
     ${['daily','style','markets'].includes(current)&&!local?`<select id="date" aria-label="选择快照日期">${options(dateOptions,date)}</select>`:`<strong>${date}</strong>`}
     ${historical?'<button class="link" id="latest">最新</button>':''}`;
-  $('#warning').textContent=[overdue?(local?'离线快照已超过 3 小时，可重新下载最新版本。':'最新快照已超过 3 小时，请查看更新日志。'):'',tagsUnavailable?'共享策略名单暂不可用，仅显示本机标记。':''].join('');
+  showFreshness();
   if (current==='about'||current==='markets') {
     $('#content').innerHTML=current==='markets'?marketsPage():about();
     return;
@@ -581,11 +643,16 @@ $('#profile').onclick=e=>{if(e.target===$('#profile') && !e.target.closest('.sec
 }};
 async function start() {
   if (local) $('#offline').remove();
-  [manualTags,index,reviews]=await Promise.all([readSharedTags(),local?{days:[local.date],latest:local.date,months:{[local.date.slice(0,7)]:local.date}}:get('index'),readReviews()]);
+  [manualTags,index,reviews]=await Promise.all([readSharedTags(),local?{days:[local.date],latest:local.date,months:{[local.date.slice(0,7)]:local.date}}:get('index',Math.floor(Date.now()/60_000)),readReviews()]);
   if (!index.days.includes(state.date)) state.date=index.latest;
   if (!Object.hasOwn(index.months,state.month)) state.month=state.date.slice(0,7);
   latest=await day(index.latest);
   window.addEventListener('hashchange',navigate);
   await render();
+  if (!local) {
+    setInterval(checkNewSnapshot,5*60_000);
+    document.addEventListener('visibilitychange',checkNewSnapshot);
+    $('#profile').addEventListener('close',checkNewSnapshot);
+  }
 }
 start().catch(showError);

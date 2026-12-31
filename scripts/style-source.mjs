@@ -106,17 +106,37 @@ export function leadBalance(detail,id) {
   return Number.isFinite(raw) ? raw : null;
 }
 
+// 币安详情接口的 fixedRadioMinCopyUsd 指定比跟单，profitSharingRate 已是百分数。
+export function copyTerms(detail,id) {
+  if (!detail || detail.leadPortfolioId!==id) return null;
+  const parse=value=>{
+    if (typeof value==='string' && /^\d+(\.\d+)?$/.test(value)) value=Number(value);
+    return Number.isFinite(value) && value>=0 ? value : null;
+  };
+  const minimum=value=>detail.initInvestAsset==='USDT' ? parse(value) : null;
+  const rate=parse(detail.profitSharingRate);
+  return {
+    fixedAmountMin:minimum(detail.fixedAmountMinCopyUsd),
+    fixedRatioMin:minimum(detail.fixedRadioMinCopyUsd),
+    profitSharingRate:rate>100 ? null : rate
+  };
+}
+
 export async function collectSupplements(profiles,details=new Map()) {
   const deadline=Date.now()+240000;
   let stopped=false,misses=0;
   const tasks=[];
   for (const [id,p] of Object.entries(profiles)) {
-    p.marginBalance=leadBalance(details.get(id),id);
+    const applyDetail=detail=>{
+      p.marginBalance=leadBalance(detail,id);
+      p.copyTerms=copyTerms(detail,id);
+    };
+    applyDetail(details.get(id));
     if (p.marginBalance!=null) continue;
     tasks.push(async()=>{
       const result=await optional('friendly/future/copy-trade/lead-portfolio/detail?portfolioId='+id);
       if (result.stop) stopped=true;
-      p.marginBalance=leadBalance(result.data,id);
+      applyDetail(result.data);
       if (p.marginBalance==null) misses++;
     });
   }

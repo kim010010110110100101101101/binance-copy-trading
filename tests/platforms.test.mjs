@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { leadBalance } from '../scripts/style-source.mjs';
+import { leadBalance, copyTerms } from '../scripts/style-source.mjs';
 import { binanceRanks,okxRanks,okxBalance,checkRanks,refreshOkx,venues } from '../scripts/platforms.mjs';
 
 const ten=make=>Array.from({length:10},(_,i)=>make(i));
@@ -21,6 +21,33 @@ test('本人带单余额只取本项目 USDT 余额，零余额与缺失分开',
     assert.equal(leadBalance({...detail,marginBalance:value},id(1)),null);
   }
   assert.equal(leadBalance({...detail,marginBalance:'0.0'},id(1)),0);
+});
+
+test('最低跟单金额按模式读取，分润率保留百分数，错误项目和缺失字段不作推断',()=>{
+  const detail={leadPortfolioId:id(1),initInvestAsset:'USDT',fixedAmountMinCopyUsd:'10',
+    fixedRadioMinCopyUsd:200,profitSharingRate:'12.50'};
+  const read=overrides=>copyTerms({...detail,...overrides},id(1));
+  assert.deepEqual(read(),{fixedAmountMin:10,fixedRatioMin:200,profitSharingRate:12.5});
+  assert.equal(copyTerms(detail,id(0)),null);
+  assert.equal(copyTerms(null,id(1)),null);
+  assert.deepEqual(read({initInvestAsset:'BTC'}),{fixedAmountMin:null,fixedRatioMin:null,profitSharingRate:12.5});
+  for (const value of [null,undefined,'','****',-1,'10%',false,Infinity]) {
+    assert.deepEqual(read({fixedAmountMinCopyUsd:value,fixedRadioMinCopyUsd:value,profitSharingRate:value}),
+      {fixedAmountMin:null,fixedRatioMin:null,profitSharingRate:null});
+  }
+  assert.equal(read({profitSharingRate:'0.00'}).profitSharingRate,0);
+  assert.equal(read({profitSharingRate:101}).profitSharingRate,null);
+});
+
+test('相同金额合并显示，不同门槛分别标注，未采集和零抽成区分显示',()=>{
+  const js=readFileSync('docs/assets/app.js','utf8');
+  const format=runInNewContext(js.slice(js.indexOf('function formatTerms'),js.indexOf('function termsLine'))+'\nformatTerms');
+  assert.deepEqual({...format()},{minimum:'—',share:'—'});
+  assert.deepEqual({...format({fixedAmountMin:1000,fixedRatioMin:1000,profitSharingRate:0})},
+    {minimum:'1,000',share:'0%'});
+  assert.deepEqual({...format({fixedAmountMin:10,fixedRatioMin:200,profitSharingRate:12.5})},
+    {minimum:'定额 10 · 定比 200',share:'12.5%'});
+  assert.equal(format({fixedAmountMin:null,fixedRatioMin:50}).minimum,'定额 — · 定比 50');
 });
 
 test('OKX 收益率和胜率换算成百分数，余额独立于投资额和管理规模',()=>{

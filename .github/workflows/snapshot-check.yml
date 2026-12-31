@@ -1,0 +1,16 @@
+name: 榜单快照补采检查
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+
+# 两个入口共用 pages.yml 中的并发组，排队后重新读取分支上的实际采集时间。
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  check:
+    uses: ./.github/workflows/pages.yml
+    with:
+      check_freshness: true

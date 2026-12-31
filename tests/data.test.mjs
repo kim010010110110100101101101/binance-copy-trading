@@ -5,6 +5,11 @@ import { archive, chinaDay, activeCandidates, projectBoard, validate, metrics, i
 const read = f=>JSON.parse(readFileSync('docs/data/'+f+'.json'));
 const index = read('index');
 
+test('轻量日期索引记录最新采集时间，同日多次更新也可识别',()=>{
+  assert.equal(index.capturedAt,read('days/'+index.latest).capturedAt);
+  assert(Number.isFinite(Date.parse(index.capturedAt)));
+});
+
 test('北京时间跨月及同日更新，按当月最后一份有效快照归档',()=>{
   assert.equal(chinaDay('2026-12-31T16:00:00Z'),'2027-01-01');
   const a = archive(['2026-12-30','2027-01-01','2026-12-15','2027-01-01']);
@@ -155,7 +160,10 @@ test('月榜与日榜一致，保留未截断的项目 ID',()=>{
     assert(!('spot' in summary));
     assert.deepEqual(Object.keys(summary.futures),['aum']);
     assert.deepEqual(summary.futures.aum.map(row=>row.id),snap.futures.boards.aum.projects);
-    for (const row of summary.futures.aum) assert.equal(row.amount,snap.futures.profiles[row.id].aum);
+    for (const row of summary.futures.aum) {
+      assert.equal(row.amount,snap.futures.profiles[row.id].aum);
+      assert.deepEqual(row.copyTerms,snap.futures.profiles[row.id].copyTerms);
+    }
   }
 });
 
