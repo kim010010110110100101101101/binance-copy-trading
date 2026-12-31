@@ -114,7 +114,6 @@ th:first-child,td:first-child{text-align:left;padding-left:29px}
 .market-name:hover{color:var(--blue)}
 .venue-binance{color:#93620b}
 .venue-okx{color:#293d50}
-.venue-bitget{color:#007c87}
 .markets .own-balance .sub{font-weight:400}
 .leaders tbody tr{cursor:pointer}
 .leaders tbody tr:hover,dialog .active{background:#f3f8ff}

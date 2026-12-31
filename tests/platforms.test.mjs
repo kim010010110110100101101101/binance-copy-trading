@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { leadBalance } from '../scripts/style-source.mjs';
-import { okxRanks,okxBalance,bitgetRanks,checkRanks,otherRanks } from '../scripts/platforms.mjs';
+import { okxRanks,okxBalance,checkRanks,refreshOkx,venues } from '../scripts/platforms.mjs';
 
 const ten=make=>Array.from({length:10},(_,i)=>make(i));
 const id=i=>'12345678901234567'+i;
@@ -34,20 +34,12 @@ test('OKX 收益率和胜率换算成百分数，余额独立于投资额和管�
   assert.equal(okxBalance(response),0);
 });
 
-test('Bitget 同一人仅取最大项目，不将百分数再次放大，不读取隐藏余额',()=>{
-  const rows=ten(i=>({traderUid:id(i),portfolioId:id(i),displayName:'同名',showEquit:false,totalEquity:'123',
-    followCount:4,klineProfit:{dataCycle:90},itemVoList:[
-      {showColumnCode:'total_follow_trade_amount',comparedValue:String(900-i)},
-      {showColumnCode:'profit_rate',comparedValue:'-3.5'}
-    ]}));
-  rows.splice(1,0,{...rows[0],portfolioId:id(12)});
-  const data={code:'200',data:{rows}};
-  const r=bitgetRanks(data);
-  assert.equal(r[0].balance,null);
-  assert.equal(r[0].roi,-3.5);
-  assert.equal(r[1].id,id(1));
-  rows[0].klineProfit.dataCycle=30;
-  assert.throws(()=>bitgetRanks(data),/周期/);
+test('最新快照只收录币安和 OKX，两个平台各十人',()=>{
+  const read=file=>JSON.parse(readFileSync('docs/data/'+file+'.json','utf8'));
+  const {platforms}=read('days/'+read('index').latest).futures;
+  assert.deepEqual(venues,['binance','okx']);
+  assert.deepEqual(Object.keys(platforms).sort(),venues);
+  for (const key of venues) checkRanks(key,platforms[key].rows);
 });
 
 test('不完整、乱序及重复排名不能覆盖上次成功记录，原始采集时间不变',async()=>{
@@ -56,20 +48,22 @@ test('不完整、乱序及重复排名不能覆盖上次成功记录，原始�
   assert.throws(()=>checkRanks('okx',rows.toReversed()));
   assert.throws(()=>checkRanks('okx',[rows[0],...rows.slice(0,9)]));
   const saved={capturedAt:'2026-12-31T01:00:00.000Z',rows};
-  const data=await otherRanks({okx:saved},{okx:async()=>[],bitget:async()=>rows});
-  assert.deepEqual(data.okx,{...saved,stale:true});
-  assert(!data.bitget.stale);
+  const data=await refreshOkx(saved,async()=>[]);
+  assert.deepEqual(data,{...saved,stale:true});
+  const current=await refreshOkx(data,async()=>rows);
+  assert(!current.stale);
+  assert.deepEqual(current.rows,rows);
 });
 
 test('总榜按规模合并，跨平台同名、同 ID 分开，保留平台内排名',()=>{
   const js=readFileSync('docs/assets/app.js','utf8');
   const helper=js.slice(js.indexOf('function marketRows'),js.indexOf('function marketsPage'));
-  const merge=runInNewContext(helper+'\nmarketRows',{venues:{binance:1,okx:1,bitget:1}});
+  const merge=runInNewContext(helper+'\nmarketRows',{venues:Object.fromEntries(venues.map(key=>[key,true]))});
   const rows=okxRanks(okx());
-  const result=merge({binance:{rows},okx:{rows},bitget:{rows}});
-  assert.equal(result.length,30);
+  const result=merge({binance:{rows},okx:{rows},inactive:{rows}});
+  assert.equal(result.length,20);
   assert.equal(result[3].position,2);
-  assert.equal(result.at(-1).rank,30);
+  assert.equal(result.at(-1).rank,20);
   assert(result.every((r,i)=>!i || result[i-1].aum>=r.aum));
   assert.equal(merge({okx:{rows}}).length,10);
 });

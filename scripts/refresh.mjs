@@ -3,7 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { periods, scales, chinaDay, metrics, topTen, validate, idOk, pinnedId, projectPinnedId, isExcluded } from './core.mjs';
 import { collectSupplements } from './style-source.mjs';
-import { binanceRanks, otherRanks } from './platforms.mjs';
+import { binanceRanks, refreshOkx } from './platforms.mjs';
 
 const root = 'https://www.binance.com/bapi/futures/v1/friendly/future/';
 const leaderboard = 'copy-trade/home-page/query-list';
@@ -119,8 +119,8 @@ async function collectFutures() {
 await mkdir('docs/data/days',{recursive:true});
 const lastFile=(await readdir('docs/data/days')).filter(f=>/^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().at(-1);
 const previous=lastFile ? JSON.parse(await readFile('docs/data/days/'+lastFile,'utf8')).futures.platforms : undefined;
-const [{futures,capturedAt,marketIds},others] = await Promise.all([collectFutures(),otherRanks(previous)]);
-futures.platforms={binance:{capturedAt,rows:binanceRanks(marketIds,futures.profiles)},...others};
+const [{futures,capturedAt,marketIds},okx] = await Promise.all([collectFutures(),refreshOkx(previous?.okx)]);
+futures.platforms={binance:{capturedAt,rows:binanceRanks(marketIds,futures.profiles)},okx};
 const date = chinaDay(capturedAt);
 const snapshot = validate({date,futures,capturedAt});
 const path = 'docs/data/days/' + date + '.json';

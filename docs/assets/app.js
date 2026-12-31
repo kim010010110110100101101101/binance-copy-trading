@@ -342,13 +342,12 @@ function saveCsv(csv,name) {
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
-const venues={binance:'币安',okx:'OKX',bitget:'Bitget'};
+const venues={binance:'币安',okx:'OKX'};
 let venue=opt('venue',['all',...Object.keys(venues)]);
 function marketUrl(r) {
   const id=encodeURIComponent(r.id);
   if (r.venue==='binance') return source+'/lead-details/'+id+'?timeRange=90D';
-  if (r.venue==='okx') return 'https://www.okx.com/zh-hans/copy-trading/account/'+id+'?tab=swap';
-  return 'https://www.bitget.com/zh-CN/copy-trading/'+(r.projectId?'futures-trader/'+encodeURIComponent(r.projectId):'futures-trader-v1/'+id);
+  return 'https://www.okx.com/zh-hans/copy-trading/account/'+id+'?tab=swap';
 }
 function marketRows(platforms) {
   return Object.keys(venues).flatMap(key=>(platforms[key]?.rows||[]).map((r,i)=>({
@@ -391,7 +390,7 @@ function marketsPage() {
     <div class="market-filters">${segment('venue',choices,venue)}<div class="market-times">采集时间（北京）${times.join('')}</div></div>
     <div class="scroll"><table><thead><tr><th>总排名</th><th>带单员 / 平台</th><th>管理规模 ↓</th><th>本人带单余额</th><th>跟单人数</th><th>90 天收益率</th><th>90 天盈亏</th><th>最大回撤</th><th>胜率</th></tr></thead>
     <tbody>${body||'<tr><td colspan="9">该平台暂时没有可用记录。</td></tr>'}</tbody></table></div>
-    <div class="fine">币安与 OKX 以 USDT 计，Bitget 沿用平台美元报价，排名按 1 USDT 约合 1 美元比较。各平台的业绩和风险统计口径有差异。“—”表示未公开或未取得。点击带单员查看平台原页。<a href="#about">数据口径</a></div>
+    <div class="fine">币安与 OKX 的金额均以 USDT 计。各平台的业绩和风险统计口径有差异。“—”表示未公开或未取得。点击带单员查看平台原页。<a href="#about">数据口径</a></div>
   </section>`;
 }
 function downloadMarkets() {
@@ -399,7 +398,7 @@ function downloadMarkets() {
   for (const r of marketRows(snap.futures.platforms)) {
     if (venue!=='all' && r.venue!==venue) continue;
     csv.push([snap.date,china(r.capturedAt),r.stale?'沿用上次':'本次',r.rank,venues[r.venue],r.position,r.name,
-      r.venue==='bitget'?'USD':'USDT',r.aum,r.balance,r.count,r.roi,r.pnl,r.mdd,r.winRate,marketUrl(r)]);
+      'USDT',r.aum,r.balance,r.count,r.roi,r.pnl,r.mdd,r.winRate,marketUrl(r)]);
   }
   saveCsv(csv,snap.date+'_markets_'+venue+'_90D');
 }
@@ -407,8 +406,8 @@ function downloadMarkets() {
 function about() {
   return `<section class="panel about">
     <div class="eyebrow"><i></i>数据与更新</div><h1>数据口径</h1>
-    <h3>跨平台总榜</h3><p>币安、OKX 和 Bitget 各选 10 位合约带单员，按跟单资金规模合并排序。筛选平台后保留总名次。币安按跟单者总资产去重并沿用排除名单，总榜不设固定席位。OKX 取永续合约 AUM，Bitget 取合约资产管理规模，同平台多个项目只取规模最大的一项。不同平台同名不会自动合并。</p>
-    <p>币安与 OKX 的单位为 USDT，Bitget 按美元展示，规模按近似 1 比 1 排序。业绩使用各平台 90 天窗口，胜率和回撤的定义可能不同。OKX 余额取交易员带单资产，Bitget 只显示公开的账户权益。未公开或未取得的余额不按零处理。单个平台采集失败时，保留上一次成功记录并注明时间。</p>
+    <h3>跨平台总榜</h3><p>币安和 OKX 各选 10 位合约带单员，按跟单资金规模合并排序。筛选平台后保留总名次。币安按跟单者总资产去重并沿用排除名单，总榜不设固定席位。OKX 取永续合约 AUM。不同平台同名不会自动合并。</p>
+    <p>币安与 OKX 的金额均以 USDT 计。业绩使用各平台 90 天窗口，胜率和回撤的定义可能不同。OKX 余额取交易员带单资产。未公开或未取得的余额不按零处理。单个平台采集失败时，保留上一次成功记录并注明时间。</p>
     <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每小时第 17 分钟计划采集，GitHub 调度可能延迟或跳过。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
     <h3>规模和名次</h3><p>自 2026 年 12 月 30 日起，两种规模口径均固定纳入「btc猥琐发育别浪」的公域项目，排除「爽翻翻」及其关联合约项目。此前快照保留当日规模前十。</p>
     <p>自 12 月 31 日起，剔除「爽翻天」私域，保留其公域参选。项目榜另固定纳入「Alpha猎手2026」公域。其余名额按规模选取，带单员榜和项目榜各保留 10 项，按入选后的实际规模排序。</p>

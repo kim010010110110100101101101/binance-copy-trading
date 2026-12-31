@@ -2,7 +2,7 @@
 
 [每日榜单](https://kim010010110110100101101101.github.io/binance-copy-trading/) · [月度归档](https://kim010010110110100101101101.github.io/binance-copy-trading/#monthly) · [数据口径](https://kim010010110110100101101101.github.io/binance-copy-trading/#about) · [更新记录](https://github.com/kim010010110110100101101101/binance-copy-trading/actions/workflows/pages.yml)
 
-每小时更新币安观察名单和[跨平台总榜](https://kim010010110110100101101101.github.io/binance-copy-trading/#markets)，每天保留最后一份完整快照，按北京时间自然月归档。2026 年 12 月 29 日开始采集币安数据，12 月 31 日新增 OKX 和 Bitget。之前的历史名次不作推算。历史表现不代表未来收益。
+每小时更新币安观察名单和[跨平台总榜](https://kim010010110110100101101101.github.io/binance-copy-trading/#markets)，每天保留最后一份完整快照，按北京时间自然月归档。2026 年 12 月 29 日开始采集币安数据，12 月 31 日新增 OKX。之前的历史名次不作推算。历史表现不代表未来收益。
 
 ![币安合约带单榜界面示例](docs/preview.png)
 
@@ -18,17 +18,16 @@
 
 ## 跨平台总榜
 
-[跨平台总榜](https://kim010010110110100101101101.github.io/binance-copy-trading/#markets)汇总三个平台各 10 位合约带单员，按跟单资金规模由高到低排序。支持切换日期、按平台筛选和导出 CSV，筛选时保留总名次。点击昵称可查看相应平台的原页。同平台按交易员 ID 或项目关联去重，跨平台同名不合并。
+[跨平台总榜](https://kim010010110110100101101101.github.io/binance-copy-trading/#markets)汇总币安和 OKX 各 10 位合约带单员，按跟单资金规模由高到低排序。支持切换日期、按平台筛选和导出 CSV，筛选时保留总名次。点击昵称可查看相应平台的原页。同平台按交易员 ID 或项目关联去重，跨平台同名不合并。
 
 | 平台 | 规模口径 | 本人带单余额 |
 | --- | --- | --- |
 | [币安](https://www.binance.com/zh-CN/copy-trading) | 跟单者总资产 `copyAum`，沿用排除名单，跨平台榜不预留固定席位 | 项目带单保证金余额 |
 | [OKX](https://www.okx.com/zh-hans/copy-trading) | [永续合约带单员榜](https://www.okx.com/docs-v5/en/#order-book-trading-copy-trading-get-lead-trader-ranks)的 `aum` | 交易员带单资产 `asset` |
-| [Bitget](https://www.bitget.com/zh-CN/copy-trading/futures) | 全部合约交易专家的资产管理规模，取消网页默认的非负收益筛选 | 仅在平台公开账户权益时展示 |
 
-币安、OKX 以 USDT 计，Bitget 沿用平台美元报价。排序按 1 USDT 约合 1 美元比较。收益率和盈亏采用各平台近 90 天数据，各平台胜率、回撤等定义可能不同。未公开或未取得的指标显示“—”，真实零值照常显示。
+两个平台的金额均以 USDT 计。收益率和盈亏采用各平台近 90 天数据，各平台胜率、回撤等定义可能不同。未公开或未取得的指标显示“—”，真实零值照常显示。
 
-采集结果按平台保存在每日快照的 `futures.platforms`，保留来源和采集时间。若 OKX 或 Bitget 未能返回完整榜单，则沿用该平台最近成功记录并标注原时间。首次采集失败时显示暂无数据。跨平台榜随离线页一同保存。
+采集结果按平台保存在每日快照的 `futures.platforms`，保留来源和采集时间。若 OKX 未能返回完整榜单，则沿用该平台最近成功记录并标注原时间。首次采集失败时显示暂无数据。跨平台榜随离线页一同保存。
 
 ## 补保证金的统计口径
 
