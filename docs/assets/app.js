@@ -2,7 +2,7 @@
 const $ = selector => document.querySelector(selector);
 const esc = text => String(text).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const periods = [7,30,90,180,365];
-const scales = {copyAum:'跟单者总资产',aum:'项目总资产 AUM'};
+const aumLabel = '项目总资产 AUM';
 const types = {PRIVATE:'私域',PUBLIC:'公域',SIGNAL:'信号'};
 const repo = 'https://github.com/kim010010110110100101101101/binance-copy-trading';
 const source = 'https://www.binance.com/zh-CN/copy-trading';
@@ -69,7 +69,7 @@ const qs = new URLSearchParams(location.search);
 const opt = (key,values) => values.find(v=>String(v)===qs.get(key)) ?? values[0];
 const state = {
   fit:opt('fit',['balanced','steady','active']),
-  scale:opt('scale',Object.keys(scales)), period:opt('period',[30,...periods]),
+  period:opt('period',[30,...periods]),
   date:qs.get('date'), month:qs.get('month'), selected:qs.get('id')
 };
 const cache = new Map();
@@ -100,7 +100,7 @@ function defaultSelection() {
 function updateUrl() {
   if (local) return;
   const params = new URLSearchParams();
-  const defaults = {scale:'copyAum',fit:'balanced',period:30,date:index.latest,month:index.latest.slice(0,7),selected:defaultSelection()};
+  const defaults = {fit:'balanced',period:30,date:index.latest,month:index.latest.slice(0,7),selected:defaultSelection()};
   for (const [k,v] of Object.entries(state)) if (v && v!==defaults[k]) params.set(k==='selected'?'id':k,v);
   if (page()==='style') params.delete('period');
   else params.delete('fit');
@@ -109,9 +109,9 @@ function updateUrl() {
 function board(data) {
   if (!data) return [];
   const m = data.futures;
-  return m.boards[state.scale].projects.map((id,i)=>{
+  return m.boards.aum.projects.map((id,i)=>{
     const p=m.profiles[id];
-    return {...p,id,rank:i+1,amount:p[state.scale],metrics:p.windows[activePeriod()]};
+    return {...p,id,rank:i+1,metrics:p.windows[activePeriod()]};
   });
 }
 function rankChange(row,prior) {
@@ -221,18 +221,18 @@ function focusPanel(row) {
   <div class="bottom-line"><span>最大回撤 <b>${fmt(m.mdd)}%</b></span>${hasOpeningData(row)?`<button class="link" data-review="${row.id}">风格点评</button>`:'<span>无开仓数据，不评价</span>'}<button class="link" data-open="${row.id}">查看详情 →</button></div>`;
 }
 function overview() {
-  const total=rows.reduce((s,r)=>s+r.amount,0);
-  const part=rows.slice(0,3).reduce((s,r)=>s+r.amount,0);
-  const bars=rows.map(r=>`<button class="bar" data-select="${r.id}" title="${esc([r.name,types[r.type],strategy(r.id)].filter(Boolean).join(' '))} · ${fmt(r.amount)} USDT" aria-pressed="${state.selected===r.id}">
-    <span class="column" style="height:${r.amount/(rows[0].amount||1)*100}%"><b>${fmt(r.amount/10000,1)}</b></span>
+  const total=rows.reduce((s,r)=>s+r.aum,0);
+  const part=rows.slice(0,3).reduce((s,r)=>s+r.aum,0);
+  const bars=rows.map(r=>`<button class="bar" data-select="${r.id}" title="${esc([r.name,types[r.type],strategy(r.id)].filter(Boolean).join(' '))} · ${fmt(r.aum)} USDT" aria-pressed="${state.selected===r.id}">
+    <span class="column" style="height:${r.aum/(rows[0].aum||1)*100}%"><b>${fmt(r.aum/10000,1)}</b></span>
     <span class="bar-name">${esc(r.name)}</span><span class="bar-num">#${r.rank}</span>${badge(r.id)}
   </button>`).join('');
   return `<section class="panel overview"><div class="summary">
     <div class="eyebrow"><i></i>币安项目榜${snap.futures.minOrders30d?' · 近 30 天有交易':''}</div>
-    <div class="headline"><div><h1>${scales[state.scale]}合计</h1><div class="big">${fmt(total/10000)}<small>万 USDT</small></div></div>
+    <div class="headline"><div><h1>项目总资产合计（AUM）</h1><div class="big">${fmt(total/10000)}<small>万 USDT</small></div></div>
     <div class="share">前三占比 <strong>${total?fmt(part/total*100,1)+'%':'—'}</strong></div></div>
     <div class="bars">${bars}</div>
-    <div class="bottom-line"><span><i class="key"></i>规模（万 USDT）</span><span>点击柱形查看收益曲线</span></div>
+    <div class="bottom-line"><span><i class="key"></i>项目总资产（万 USDT）</span><span>点击柱形查看收益曲线</span></div>
   </div><aside id="focus"></aside></section>`;
 }
 function selectRow(id) {
@@ -252,7 +252,7 @@ function table() {
     return `<tr data-open="${r.id}">
       <td><div class="rank"><span>${r.rank}</span>${rankChange(r,prior)}</div></td>
       <td><button class="name" data-open="${r.id}" title="${esc(r.name)}"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button><div class="sub">${esc(types[r.type]||'其他')}${r.id===snap.futures.pinnedId || r.id===snap.futures.projectPinnedId?' · 固定观察':''}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div>${marginBadge(r)}</td>
-      <td class="amount"><b>${fmt(r.amount,0)}</b><div class="track"><i style="width:${r.amount/(rows[0].amount||1)*100}%"></i></div><span class="balance-small">本人 ${fmt(r.marginBalance)}</span></td>
+      <td class="amount"><b>${fmt(r.aum,0)}</b><div class="track"><i style="width:${r.aum/(rows[0].aum||1)*100}%"></i></div><span class="balance-small">本人 ${fmt(r.marginBalance)}</span></td>
       <td class="own-balance">${fmt(r.marginBalance)}</td>
       <td class="trend">${makePlot(m)}${lag(m)?`<small class="warning-text">${lag(m)}</small>`:''}</td>
       <td class="${tone(m.roi)}"><b>${percent(m.roi)}</b></td>
@@ -268,7 +268,7 @@ function table() {
       <button class="outline" id="download"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>导出 CSV</button>
     </div>
     <div class="scroll"><table class="leaders">
-      <thead><tr><th>排名</th><th>带单员 / 跟单人数</th><th>${scales[state.scale]} ↓</th><th title="币安披露的该项目带单保证金余额（USDT）">本人带单余额</th><th>收益走势</th><th>${state.period} 天收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th></th></tr></thead>
+      <thead><tr><th>排名</th><th>带单员 / 跟单人数</th><th>${aumLabel} ↓</th><th title="币安披露的该项目带单保证金余额（USDT）">本人带单余额</th><th>收益走势</th><th>${state.period} 天收益率</th><th>最大回撤</th><th>带单盈亏</th><th>跟单者盈亏</th><th></th></tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table></div>
     <div class="fine">点击行查看各周期业绩和币安原页。规模与人数取自快照时点。${rows[0].metrics.margin===undefined?'该快照未采集保证金转入记录。':'“补保证金”指近 '+state.period+' 天内带单账户追加转入 USDT，转入原因未知。点击行查看累计金额和最近一笔。'}</div>
@@ -283,19 +283,19 @@ async function loadHistory(row,element) {
   const points=histories.get(key).filter(p=>p.date<=snap.date).reverse();
   const body=points.map(point=>{
     const market=point.futures;
-    const ids=market.boards[state.scale].projects;
+    const ids=market.boards.aum.projects;
     const i=ids.indexOf(row.id);
     const p=market.profiles[ids[i]];
     return `<tr><td><button class="link" data-snapshot="${point.date}" data-id="${ids[i]||''}">${point.date}</button></td>
-      <td>${p?'第 '+(i+1)+' 名':'未上榜'}</td><td>${fmt(p?.[state.scale])}</td><td>${fmt(p?.marginBalance)}</td><td>${fmt(p?.count,0)}</td></tr>`;
+      <td>${p?'第 '+(i+1)+' 名':'未上榜'}</td><td>${fmt(p?.aum)}</td><td>${fmt(p?.marginBalance)}</td><td>${fmt(p?.count,0)}</td></tr>`;
   }).join('');
   element.innerHTML=`<h3>${monthly?'历月':'当月每日'}上榜记录 <small>截至 ${snap.date}</small></h3>
-    <div class="scroll"><table><thead><tr><th>快照日期</th><th>名次</th><th>${scales[state.scale]}</th><th>本人带单余额</th><th>跟单人数</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    <div class="scroll"><table><thead><tr><th>快照日期</th><th>名次</th><th>${aumLabel}</th><th>本人带单余额</th><th>跟单人数</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function showProfile(id) {
   const row=rows.find(r=>r.id===id);
   const modal=$('#profile');
-  const fields=[['本人带单余额',fmt(row.marginBalance)],['跟单者总资产',fmt(row.copyAum)],['项目总资产 AUM',fmt(row.aum)],['跟单人数',fmt(row.count,0)+' / '+fmt(row.capacity,0)]];
+  const fields=[[aumLabel,fmt(row.aum)],['本人带单余额',fmt(row.marginBalance)],['跟单人数',fmt(row.count,0)+' / '+fmt(row.capacity,0)]];
   modal.innerHTML=`<div class="section-head"><div><div class="eyebrow">合约 · ${esc(types[row.type]||'其他')} · 第 ${row.rank} 名</div><h2 id="profile-name">${esc(row.name)}${badge(id)}</h2></div>
     <button aria-label="关闭" id="close">×</button></div>
     <div class="stats">${fields.map(([label,value])=>`<div>${label}<b>${value}</b></div>`).join('')}</div>
@@ -318,14 +318,14 @@ function showProfile(id) {
   $('#close').onclick=()=>modal.close();
 }
 function download() {
-  const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','手动策略标记','类型','币安项目','跟单者总资产(USDT)','项目总资产(USDT)','本人带单余额(USDT)','跟单人数','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)','周期内补保证金','已核实转入笔数','已核实转入金额(USDT)','最近转入(北京时间)','最近转入金额(USDT)','近30天交易笔数']];
+  const csv=[['快照日期','市场','榜单','排序指标','名次','带单员','手动策略标记','类型','币安项目','项目总资产(USDT)','本人带单余额(USDT)','跟单人数','周期(天)','收益率(%)','最大回撤(%)','带单盈亏(USDT)','跟单者盈亏(USDT)','周期内补保证金','已核实转入笔数','已核实转入金额(USDT)','最近转入(北京时间)','最近转入金额(USDT)','近30天交易笔数']];
   for (const r of rows) {
     const m=r.metrics;
     const a=m.margin;
-    csv.push([snap.date,'合约','项目榜',scales[state.scale],r.rank,r.name,strategy(r.id),types[r.type],official(r.id),r.copyAum,r.aum,r.marginBalance,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl,
+    csv.push([snap.date,'合约','项目榜',aumLabel,r.rank,r.name,strategy(r.id),types[r.type],official(r.id),r.aum,r.marginBalance,r.count,state.period,m.roi,m.mdd,m.pnl,m.copierPnl,
       marginInfo(r).status,a?.count,a?.amount,a?.lastAt?china(a.lastAt):'',a?.lastAmount,r.windows[30].orders?.total]);
   }
-  saveCsv(csv,[snap.date,'futures','projects',state.scale,state.period+'D'].join('_'));
+  saveCsv(csv,[snap.date,'futures','projects','aum',state.period+'D'].join('_'));
 }
 function saveCsv(csv,name) {
   const encode=v=>'"'+(typeof v==='string' && /^[\s]*[=+\-@]/.test(v)?"'":'')+String(v??'').replaceAll('"','""')+'"';
@@ -379,16 +379,16 @@ function marketsPage() {
   </tr>`).join('');
   return `<section class="panel ranking markets">
     <div class="section-head"><div><h2>跨平台合约带单总榜</h2>
-      <p>各平台规模前 10 名 · 近 90 天业绩</p></div>
+      <p>各平台 AUM 前 10 名 · 近 90 天业绩</p></div>
       <button class="outline" id="market-csv" ${visible.length?'':'disabled'}>导出 CSV</button></div>
     <div class="market-filters">${segment('venue',choices,venue)}<div class="market-times">采集时间（北京）${times.join('')}</div></div>
-    <div class="scroll"><table><thead><tr><th>总排名</th><th>带单员 / 平台</th><th>管理规模 ↓</th><th>本人带单余额</th><th>跟单人数</th><th>90 天收益率</th><th>90 天盈亏</th><th>最大回撤</th><th>胜率</th></tr></thead>
+    <div class="scroll"><table><thead><tr><th>总排名</th><th>带单员 / 平台</th><th>${aumLabel} ↓</th><th>本人带单余额</th><th>跟单人数</th><th>90 天收益率</th><th>90 天盈亏</th><th>最大回撤</th><th>胜率</th></tr></thead>
     <tbody>${body||'<tr><td colspan="9">该平台暂时没有可用记录。</td></tr>'}</tbody></table></div>
     <div class="fine">币安与 OKX 的金额均以 USDT 计。各平台的业绩和风险统计口径有差异。“—”表示未公开或未取得。点击带单员查看平台原页。<a href="#about">数据口径</a></div>
   </section>`;
 }
 function downloadMarkets() {
-  const csv=[['快照日期','采集时间(北京)','数据状态','总排名','平台','站内名次','带单员','规模币种','管理规模','本人带单余额','跟单人数','90天收益率(%)','90天盈亏','最大回撤(%)','胜率(%)','平台原页']];
+  const csv=[['快照日期','采集时间(北京)','数据状态','总排名','平台','站内名次','带单员','规模币种',aumLabel,'本人带单余额','跟单人数','90天收益率(%)','90天盈亏','最大回撤(%)','胜率(%)','平台原页']];
   for (const r of marketRows(snap.futures.platforms)) {
     if (venue!=='all' && r.venue!==venue) continue;
     csv.push([snap.date,china(r.capturedAt),r.stale?'沿用上次':'本次',r.rank,venues[r.venue],r.position,r.name,
@@ -400,13 +400,13 @@ function downloadMarkets() {
 function about() {
   return `<section class="panel about">
     <div class="eyebrow"><i></i>数据与更新</div><h1>数据口径</h1>
-    <h3>跨平台总榜</h3><p>币安和 OKX 各选 10 位合约带单员，按跟单资金规模合并排序。筛选平台后保留总名次。币安按跟单者总资产去重，沿用日榜的交易笔数要求和排除名单，总榜不设固定席位。OKX 取永续合约 AUM。不同平台同名不会自动合并。</p>
+    <h3>跨平台总榜</h3><p>币安和 OKX 各选 10 位合约带单员，按项目总资产（AUM）合并排序。筛选平台后保留总名次。币安每位带单员取项目总资产最高的合格项目，沿用日榜的交易笔数要求和排除名单，总榜不设固定席位。OKX 取永续合约 AUM。不同平台同名不会自动合并。</p>
     <p>币安与 OKX 的金额均以 USDT 计。业绩使用各平台 90 天窗口，胜率和回撤的定义可能不同。OKX 余额取交易员带单资产。未公开或未取得的余额不按零处理。单个平台采集失败时，保留上一次成功记录并注明时间。</p>
     <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每小时第 17 分钟计划采集，GitHub 调度可能延迟或跳过。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
-    <h3>规模和名次</h3><p>自 2026 年 12 月 30 日起，两种规模口径均固定纳入「btc猥琐发育别浪」的公域项目，排除「爽翻翻」及其关联合约项目。此前快照保留当日规模前十。</p>
+    <h3>规模和名次</h3><p>自 2026 年 12 月 30 日起，项目榜固定纳入「btc猥琐发育别浪」的公域项目，排除「爽翻翻」及其关联合约项目。此前快照保留当日规模前十。</p>
     <p>自 12 月 31 日起，剔除「爽翻天」私域，保留其公域参选。项目榜另固定纳入「Alpha猎手2026」公域。其余名额按规模选取，补满 10 个项目后按实际规模排序。</p>
     <p>自 2026 年 12 月 31 日起，币安只纳入近 30 天至少有 1 笔交易的合约项目，以币安 30 天业绩中的交易总笔数为准。固定观察项目也适用。零交易项目暂不入榜，按规模顺延补位，恢复交易后可重新参选。切换业绩周期不会改变筛选条件。此前快照保留原名单。</p>
-    <p>默认采用币安的跟单者总资产（copyAum），可切换项目总资产（aum），单位均为 USDT。保留满员项目，关闭智能筛选。前三占比为名单内前三名规模之和除以全部十项合计。</p>
+    <p>项目榜按币安披露的项目总资产（AUM）从高到低排序，单位为 USDT。保留满员项目，关闭智能筛选。前三占比为前三个项目的 AUM 之和除以榜内十个项目的 AUM 合计。</p>
     <p>本人带单余额取自币安项目详情的带单保证金余额（marginBalance），仅指该合约项目，单位为 USDT。它是采集时点的余额，切换业绩周期不会改变。未采集或币安未披露时显示“—”。规模榜和项目详情的更新时间可能略有差异。</p>
     <p>币安日榜、风格点评和月度归档均按合约项目 ID 排名和追踪历史。同一带单员的公域、私域和信号项目分别列出。</p>
     <h3>补保证金备注</h3><p>从快照采集时刻往前滚动计算所选天数，7 天即 168 小时。仅统计币安公开转账记录中转入该带单账户的追加资金（LEAD_DEPOSIT，USDT）。排除初始投入、手续费充值和跟单者资金，转出不抵扣。金额为累计转入，无法据此判断是否因亏损追加或分配给某个仓位。</p>
@@ -441,7 +441,6 @@ function controls(monthly) {
     <span>取 ${snap.date} 榜单 · 当月已记录 ${monthDays.length} 天</span>
     <button class="link" id="go-day">查看当日 →</button>
   </div>`:'')+`<div class="filters">
-    <select id="scale" aria-label="排名指标">${options(scales,state.scale)}</select>
     ${page()==='style'?`<div class="fit-control"><span>跟单偏好</span>${segment('fit',followStyles,state.fit)}</div>`:`<div class="periods"><span>业绩周期</span>${segment('period',Object.fromEntries(periods.map(n=>[n,n+'天'])),state.period)}</div>`}
   </div>`;
 }
@@ -505,7 +504,7 @@ document.addEventListener('change',e=>{
     redraw();
     return;
   }
-  if (!['scale','date','month'].includes(e.target.id)) return;
+  if (!['date','month'].includes(e.target.id)) return;
   state[e.target.id]=e.target.value;
   if (e.target.id!=='date') state.selected=null;
   redraw();

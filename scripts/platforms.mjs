@@ -24,7 +24,7 @@ export function checkRanks(platform,rows) {
 export function binanceRanks(ids,profiles) {
   return checkRanks('binance',ids.map(id=>{
     const p=profiles[id],m=p.windows[90];
-    return {id,name:p.name,aum:p.copyAum,count:p.count,balance:p.marginBalance,
+    return {id,name:p.name,aum:p.aum,count:p.count,balance:p.marginBalance,
       roi:m.roi,pnl:m.pnl,winRate:m.winRate,mdd:m.mdd};
   }));
 }

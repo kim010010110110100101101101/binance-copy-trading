@@ -1,5 +1,5 @@
 import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
-import { archive, validate, scales } from './core.mjs';
+import { archive, validate } from './core.mjs';
 import assert from 'node:assert/strict';
 
 const dir = 'docs/data/';
@@ -17,24 +17,20 @@ for (const date of index.days) {
   // A compact index lets a historical profile load without fetching every ROI curve.
   const {profiles,boards} = snapshot.futures;
   const point = {date,futures:{boards:{},profiles:{}}};
-  for (const scale of Object.keys(scales)) {
-    const {projects} = boards[scale];
-    point.futures.boards[scale] = {projects};
-    for (const id of projects) {
-      const {count,copyAum,aum,marginBalance} = profiles[id];
-      point.futures.profiles[id] = {count,copyAum,aum,marginBalance};
-    }
+  const {projects} = boards.aum;
+  point.futures.boards.aum = {projects};
+  for (const id of projects) {
+    const {count,aum,marginBalance} = profiles[id];
+    point.futures.profiles[id] = {count,aum,marginBalance};
   }
   (history[date.slice(0,7)] ??= []).push(point);
   if (!monthly.has(date)) continue;
   history.monthly.push(point);
   const summary = {date, capturedAt:snapshot.capturedAt, futures:{}};
-  for (const scale of Object.keys(scales)) {
-    summary.futures[scale] = boards[scale].projects.map((id,i)=>{
-      const p = profiles[id];
-      return {rank:i+1,id,name:p.name,type:p.type,amount:p[scale],followers:p.count,marginBalance:p.marginBalance};
-    });
-  }
+  summary.futures.aum = projects.map((id,i)=>{
+    const p = profiles[id];
+    return {rank:i+1,id,name:p.name,type:p.type,amount:p.aum,followers:p.count,marginBalance:p.marginBalance};
+  });
   await writeFile(dir+'months/'+date.slice(0,7)+'.json',json(summary));
 }
 for (const [name,points] of Object.entries(history)) {

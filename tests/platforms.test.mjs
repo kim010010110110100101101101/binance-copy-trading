@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { leadBalance } from '../scripts/style-source.mjs';
-import { okxRanks,okxBalance,checkRanks,refreshOkx,venues } from '../scripts/platforms.mjs';
+import { binanceRanks,okxRanks,okxBalance,checkRanks,refreshOkx,venues } from '../scripts/platforms.mjs';
 
 const ten=make=>Array.from({length:10},(_,i)=>make(i));
 const id=i=>'12345678901234567'+i;
@@ -40,6 +40,18 @@ test('最新快照只收录币安和 OKX，两个平台各十人',()=>{
   assert.deepEqual(venues,['binance','okx']);
   assert.deepEqual(Object.keys(platforms).sort(),venues);
   for (const key of venues) checkRanks(key,platforms[key].rows);
+});
+
+test('跨平台总榜的币安规模取项目总资产，缺失时拒绝混用其他金额',()=>{
+  const ids=ten(id);
+  const profiles=Object.fromEntries(ids.map((key,i)=>[key,{
+    name:key,count:3,aum:100-i,copyAum:i,marginBalance:5,
+    windows:{90:{roi:5,pnl:1,mdd:2,winRate:50}}
+  }]));
+  const rows=binanceRanks(ids,profiles);
+  assert.deepEqual(rows.map(r=>r.aum),ids.map(key=>profiles[key].aum));
+  delete profiles[ids[1]].aum;
+  assert.throws(()=>binanceRanks(ids,profiles),/管理规模/);
 });
 
 test('不完整、乱序及重复排名不能覆盖上次成功记录，原始采集时间不变',async()=>{

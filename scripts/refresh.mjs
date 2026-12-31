@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import { periods, scales, chinaDay, metrics, projectBoard, validate, idOk, pinnedId, projectPinnedId, activeCandidates } from './core.mjs';
+import { periods, chinaDay, metrics, projectBoard, validate, idOk, pinnedId, projectPinnedId, activeCandidates } from './core.mjs';
 import { collectSupplements, orderStats } from './style-source.mjs';
 import { binanceRanks, refreshOkx } from './platforms.mjs';
 
@@ -27,9 +27,9 @@ async function request(endpoint, body) {
   }
 }
 
-async function query(dataType,days,nickname='',pageNumber=1) {
+async function query(days,nickname='',pageNumber=1) {
   const {list} = await request(leaderboard,{
-    pageNumber,pageSize:20,timeRange:days+'D',dataType,order:'DESC',
+    pageNumber,pageSize:20,timeRange:days+'D',dataType:'AUM',order:'DESC',
     portfolioType:'ALL',useAiRecommended:false,favoriteOnly:false,hideFull:false,nickname,userAsset:0
   });
   assert(Array.isArray(list) && (nickname || pageNumber>1 || list.length >= 10), '榜单不完整');
@@ -43,7 +43,7 @@ async function queryPinned(id) {
   const windows = {};
   let pinned;
   for (const days of periods) {
-    const rows = await query(scales.copyAum,days,detail.nickname);
+    const rows = await query(days,detail.nickname);
     const row = rows.find(item=>item.leadPortfolioId===id);
     assert(row, id+' 缺少 '+days+' 天数据');
     if (days===30) pinned = row;
@@ -55,9 +55,7 @@ async function queryPinned(id) {
 async function collectFutures() {
   const links = new Map();
   const profiles = {};
-  const boards = {};
-  let marketIds;
-  // 榜单接口不含交易笔数。固定席位和两种规模共用本次抓取的同一份 30D 数据。
+  // 榜单接口不含交易笔数。固定席位和自然入榜项目共用本次抓取的 30D 数据。
   const orders = new Map();
   async function ordersFor(id) {
     if (!orders.has(id)) {
@@ -87,35 +85,29 @@ async function collectFutures() {
     return links.get(id);
   }
   for (const id of fixed.keys()) await familyFor(id);
-  for (const [scale,dataType] of Object.entries(scales)) {
-    const candidates = await activeCandidates(page=>query(dataType,30,'',page),familyFor,ordersFor,scale==='copyAum');
-    const {list,pages} = candidates;
-    const board = boards[scale] = projectBoard(list,scale,links,fixed);
-    if (scale==='copyAum') marketIds=candidates.marketIds;
-    const needed = [...new Set([...board.projects,...candidates.marketIds])].filter(id=>!profiles[id]);
-    for (const id of needed) {
-      const row = fixed.get(id) ?? list.find(item=>item.leadPortfolioId===id);
-      profiles[id] = {
-        name:row.nickname, type:row.portfolioType, links:links.get(id), start:row.startTime,
-        count:row.currentCopyCount, capacity:row.finalEffectiveMaxCopyCount || row.maxCopyCount,
-        copyAum:row.copyAum, aum:row.aum, windows:fixed.get(id)?.windows ?? {30:metrics(row,30)}
-      };
-      profiles[id].windows[30].orders = orders.get(id);
-    }
-    const remaining = needed.filter(id=>!fixed.has(id));
-    if (remaining.length) {
-      for (const days of periods.slice(1)) {
-        const rows = [];
-        for (let page=1;page<=pages;page++) rows.push(...await query(dataType,days,'',page));
-        for (const id of remaining) {
-          const row = rows.find(item=>item.leadPortfolioId===id);
-          assert(row, id+' 缺少 '+days+' 天数据');
-          profiles[id].windows[days] = metrics(row,days);
-        }
-      }
-    }
-    console.log('币安项目榜',scale,board.projects.map(id=>profiles[id].name).join(' | '));
+  const {list,pages,marketIds} = await activeCandidates(page=>query(30,'',page),familyFor,ordersFor);
+  const boards = {aum:projectBoard(list,links,fixed)};
+  const needed = [...new Set([...boards.aum.projects,...marketIds])];
+  for (const id of needed) {
+    const row = fixed.get(id) ?? list.find(item=>item.leadPortfolioId===id);
+    profiles[id] = {
+      name:row.nickname, type:row.portfolioType, links:links.get(id), start:row.startTime,
+      count:row.currentCopyCount, capacity:row.finalEffectiveMaxCopyCount || row.maxCopyCount,
+      aum:row.aum, windows:fixed.get(id)?.windows ?? {30:metrics(row,30)}
+    };
+    profiles[id].windows[30].orders = orders.get(id);
   }
+  const remaining = needed.filter(id=>!fixed.has(id));
+  for (const days of periods.slice(1)) {
+    const rows = [];
+    for (let page=1;page<=pages;page++) rows.push(...await query(days,'',page));
+    for (const id of remaining) {
+      const row = rows.find(item=>item.leadPortfolioId===id);
+      assert(row, id+' 缺少 '+days+' 天数据');
+      profiles[id].windows[days] = metrics(row,days);
+    }
+  }
+  console.log('币安项目总资产榜',boards.aum.projects.map(id=>profiles[id].name).join(' | '));
   const details = new Map([...fixed].map(([id,row])=>[id,row.detail]));
   const futures = {profiles,boards,minOrders30d:1};
   if (fixed.has(pinnedId)) futures.pinnedId=pinnedId;
