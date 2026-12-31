@@ -2,7 +2,7 @@
 
 [每日榜单](https://kim010010110110100101101101.github.io/binance-copy-trading/) · [月度归档](https://kim010010110110100101101101.github.io/binance-copy-trading/#monthly) · [数据口径](https://kim010010110110100101101101.github.io/binance-copy-trading/#about) · [更新记录](https://github.com/kim010010110110100101101101/binance-copy-trading/actions/workflows/pages.yml)
 
-每小时更新币安项目榜和[跨平台总榜](https://kim010010110110100101101101.github.io/binance-copy-trading/#markets)，每天保留最后一份完整快照，按北京时间自然月归档。2026 年 12 月 29 日开始采集币安数据，12 月 31 日新增 OKX。之前的历史名次不作推算。历史表现不代表未来收益。
+币安项目榜和[跨平台总榜](https://kim010010110110100101101101.github.io/binance-copy-trading/#markets)通常每小时更新一次，每天保留最后一份完整快照，按北京时间自然月归档。2026 年 12 月 29 日开始采集币安数据，12 月 31 日新增 OKX。之前的历史名次不作推算。历史表现不代表未来收益。
 
 ![币安合约带单榜界面示例](docs/preview.png)
 
@@ -102,7 +102,8 @@
 
 使用各平台公开展示的合约榜单和项目详情，无需交易所密钥，仅读取数据。接口或访问条件变化可能导致采集失败。
 
-- **每小时第 17 分钟**计划采集一次，实际时间以页面所示的北京时间为准。[GitHub 定时任务](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)在高峰期可能延迟或跳过。手动运行 Actions 或推送带 `[refresh-data]` 的提交也能刷新。普通推送执行构建、测试和发布。
+- **每小时第 17、47 分钟**，GitHub Actions 检查仓库中最新快照的采集时间。距上次采集不足 50 分钟时跳过采集和发布。正常情况下每小时更新一次，漏跑后下一个半小时检查点可补采。[GitHub 定时任务](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)可能延迟或跳过，实际时间以页面所示的北京时间为准。
+- 手动运行 Actions 或推送带 `[refresh-data]` 的提交可立即请求刷新。普通推送执行构建、测试和发布。两者均不受 50 分钟间隔限制。
 - 项目榜的 AUM 排序及五档周期通过校验后才写入。相同自然日以最后一份完整快照为准。失败时保留上次发布结果，页面在最近快照超过 3 小时后提醒。
 - [每日快照](docs/data/days)保存榜单、业绩与曲线。[月榜 JSON](docs/data/months)直接列出每月项目名单。[历史索引](docs/data/history)用于详情页回查，[日期索引](docs/data/index.json)列出可用记录。
 

@@ -4,8 +4,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # 每小时第 17 分钟运行，避开整点高峰
-    - cron: '17 * * * *'
+    # 避开整点。每半小时检查，近期成功过就跳过本轮采集及发布。
+    - cron: '17,47 * * * *'
 permissions:
   contents: write
   pages: write
@@ -14,7 +14,25 @@ concurrency:
   group: daily-pages
   cancel-in-progress: false
 jobs:
+  freshness:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+      - name: 检查上次成功采集时间
+        id: check
+        run: node scripts/refresh-due.mjs >> "$GITHUB_OUTPUT"
   publish:
+    needs: freshness
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.freshness.outputs.due == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -22,6 +40,9 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 延迟的计划任务读取当前分支，避免沿用排队前的旧榜单。
+          ref: ${{ github.event_name == 'schedule' && github.ref_name || '' }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
