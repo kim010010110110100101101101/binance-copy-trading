@@ -52,6 +52,9 @@ h1{font-size:15px;font-weight:600;color:#496077}
 .share strong{color:var(--ink);margin-left:4px;font-size:16px}
 .bars{flex:1;min-height:176px;margin:33px 0 46px;display:flex;border-bottom:1px solid #dfe8f1;background:linear-gradient(#edf2f7 1px,transparent 1px) left top/100% 33.33%}
 .bar{position:relative;flex:1;min-width:0;display:flex;align-items:end;justify-content:center}
+.bar[hidden]{display:none}
+.range{padding:3px;flex:none}
+.range button{font-size:12px;padding:5px 11px}
 .column{display:block;width:min(53%,42px);background:linear-gradient(180deg,#629beb,#a4c9f8);position:relative;border-radius:5px 5px 0 0;min-height:2px}
 .column b,.bar-name,.bar-num{position:absolute;font-size:12px;color:#536e8a;font-weight:500;white-space:nowrap}
 .column b{top:-23px;left:50%;transform:translateX(-50%);font-family:"Segoe UI",Arial,sans-serif;font-weight:600}
@@ -233,6 +236,8 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
   .share strong{font-size:14px;display:block;text-align:right}
   .bar-name{display:none}.bar-num{display:block}
   .bars{margin:30px 0 36px;min-height:110px}
+  .range button{font-size:11px;padding:6px}
+  .summary .bottom-line{flex-wrap:wrap;padding-top:10px}
   .column b{font-size:10px;top:-19px;letter-spacing:-.04em}
   .bottom-line,.fine,.stamp{font-size:11px}
   .periods>span{display:none}

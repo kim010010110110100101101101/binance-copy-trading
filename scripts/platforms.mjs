@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 
 export const venues=['binance','okx'];
+export const binanceLimit=20;
+const okxLimit=10;
 const numeric=v=>typeof v==='number' || (typeof v==='string' && /^-?\d+(\.\d+)?$/.test(v));
 const number=v=>numeric(v) && Number.isFinite(+v) ? +v : null;
 const percent=v=>number(v)==null ? null : +(100*Number(v)).toFixed(8);
 
-// 每个平台必须有十位不同的带单员。
 export function checkRanks(platform,rows) {
-  assert(venues.includes(platform) && rows.length===10,platform+' 榜单不完整');
+  const limit=platform==='binance' ? binanceLimit : okxLimit;
+  assert(venues.includes(platform) && rows.length===limit,platform+' 榜单不完整');
   const ids=new Set();
   for (const [index,r] of rows.entries()) {
     assert(typeof r.id==='string' && /^[a-zA-Z0-9]{8,40}$/.test(r.id) && !ids.has(r.id),'带单员 ID 异常');
@@ -31,7 +33,7 @@ export function binanceRanks(ids,profiles) {
 
 export function okxRanks(response) {
   assert(response?.code==='0' && Array.isArray(response.data?.[0]?.ranks),'OKX 排名不可用');
-  return checkRanks('okx',response.data[0].ranks.slice(0,10).map(r=>{
+  return checkRanks('okx',response.data[0].ranks.slice(0,okxLimit).map(r=>{
     assert(r.ccy==='USDT');
     return {id:r.uniqueCode,name:r.nickName,aum:number(r.aum),count:number(r.copyTraderNum),
       balance:null,roi:percent(r.pnlRatio),pnl:number(r.pnl),winRate:percent(r.winRatio),mdd:null};
@@ -51,7 +53,7 @@ async function json(url) {
 }
 
 async function okx() {
-  const rows=okxRanks(await json('https://www.okx.com/api/v5/copytrading/public-lead-traders?instType=SWAP&sortType=aum&limit=10'));
+  const rows=okxRanks(await json('https://www.okx.com/api/v5/copytrading/public-lead-traders?instType=SWAP&sortType=aum&limit='+okxLimit));
   // 排行接口的 investAmt 并非当前带单资产，余额只取详情页明确公布的 asset。
   for (const row of rows) {
     try {

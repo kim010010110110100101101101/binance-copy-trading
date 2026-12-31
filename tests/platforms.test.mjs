@@ -34,21 +34,25 @@ test('OKX 收益率和胜率换算成百分数，余额独立于投资额和管�
   assert.equal(okxBalance(response),0);
 });
 
-test('最新快照只收录币安和 OKX，两个平台各十人',()=>{
+test('最新跨平台总榜收录币安 20 位和 OKX 10 位',()=>{
   const read=file=>JSON.parse(readFileSync('docs/data/'+file+'.json','utf8'));
   const {platforms}=read('days/'+read('index').latest).futures;
   assert.deepEqual(venues,['binance','okx']);
   assert.deepEqual(Object.keys(platforms).sort(),venues);
+  assert.equal(platforms.binance.rows.length,20);
+  assert.equal(platforms.okx.rows.length,10);
   for (const key of venues) checkRanks(key,platforms[key].rows);
 });
 
 test('跨平台总榜的币安规模取项目总资产，缺失时拒绝混用其他金额',()=>{
-  const ids=ten(id);
+  const ids=Array.from({length:20},(_,i)=>id(i));
   const profiles=Object.fromEntries(ids.map((key,i)=>[key,{
     name:key,count:3,aum:100-i,copyAum:i,marginBalance:5,
     windows:{90:{roi:5,pnl:1,mdd:2,winRate:50}}
   }]));
   const rows=binanceRanks(ids,profiles);
+  assert.throws(()=>binanceRanks(ids.slice(0,19),profiles),/不完整/);
+  assert.throws(()=>binanceRanks(ids.slice(0,10),profiles),/不完整/);
   assert.deepEqual(rows.map(r=>r.aum),ids.map(key=>profiles[key].aum));
   delete profiles[ids[1]].aum;
   assert.throws(()=>binanceRanks(ids,profiles),/管理规模/);
@@ -72,10 +76,12 @@ test('总榜按规模合并，跨平台同名、同 ID 分开，保留平台内�
   const helper=js.slice(js.indexOf('function marketRows'),js.indexOf('function marketsPage'));
   const merge=runInNewContext(helper+'\nmarketRows',{venues:Object.fromEntries(venues.map(key=>[key,true]))});
   const rows=okxRanks(okx());
-  const result=merge({binance:{rows},okx:{rows},inactive:{rows}});
-  assert.equal(result.length,20);
+  const binance=rows.concat(rows.map((r,i)=>({...r,id:id(i+10),aum:r.aum-10})));
+  const result=merge({binance:{rows:binance},okx:{rows},inactive:{rows}});
+  assert.equal(result.length,30);
   assert.equal(result[3].position,2);
-  assert.equal(result.at(-1).rank,20);
+  assert.equal(result.at(-1).rank,30);
+  assert.equal(result.at(-1).position,20);
   assert(result.every((r,i)=>!i || result[i-1].aum>=r.aum));
   assert.equal(merge({okx:{rows}}).length,10);
 });

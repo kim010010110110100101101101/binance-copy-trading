@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { checkRanks, venues } from './platforms.mjs';
+import { binanceLimit, checkRanks, venues } from './platforms.mjs';
 
 export const periods = [30,7,90,180,365];
 export const chinaDay = time => new Date(new Date(time).getTime()+8*3600000).toISOString().slice(0,10);
@@ -13,7 +13,7 @@ const excludedProjectId = '5305676723349594113';
 const excludedIds = new Set(['5261429206216458753','5341886042656252161']);
 export const isExcluded = (id,family) => id===excludedProjectId || family.some(key=>excludedIds.has(key));
 
-// 仅跨平台总榜需要凑齐十位不同的带单员，项目榜允许同一人多个项目入选。
+// 跨平台总榜按带单员去重，项目榜允许同一人多个项目入选。
 export async function activeCandidates(readPage, familyFor, ordersFor) {
   const list = [], marketIds = [], seen = new Set(), families = new Set();
   for (let page=1; ; page++) {
@@ -34,9 +34,9 @@ export async function activeCandidates(readPage, familyFor, ordersFor) {
         marketIds.push(id);
         family.forEach(key=>families.add(key));
       }
-      if (marketIds.length===10) return {list,pages:page,marketIds};
+      if (marketIds.length===binanceLimit) return {list,pages:page,marketIds};
     }
-    assert(seen.size>before, '近 30 天有交易的候选不足 10 个');
+    assert(seen.size>before, '近 30 天有交易的候选不足 '+binanceLimit+' 个');
   }
 }
 
@@ -59,9 +59,9 @@ export function projectBoard(list, links, fixed = new Map()) {
     assert(family?.includes(id), '缺少项目关联');
     if (selected.has(id) || isExcluded(id,family)) continue;
     selected.set(id,row.aum);
-    if (selected.size===10) break;
+    if (selected.size===binanceLimit) break;
   }
-  assert.equal(selected.size,10,'不足 10 个项目');
+  assert.equal(selected.size,binanceLimit,'不足 '+binanceLimit+' 个项目');
   return {projects:[...selected.keys()].sort((a,b)=>selected.get(b)-selected.get(a))};
 }
 
@@ -111,8 +111,10 @@ export function validate(snapshot) {
     }
   }
   const ids = boards.aum.projects;
-  assert.equal(ids.length,10);
-  assert.equal(new Set(ids).size,10);
+  // 2026-12-31 同时上线 20 席和 30 天交易要求，此前快照保留当时的 10 席。
+  const limit = snapshot.date<'2026-12-31' ? 10 : binanceLimit;
+  assert.equal(ids.length,limit,'币安项目榜不完整');
+  assert.equal(new Set(ids).size,limit,'币安项目榜重复');
   if (fixed) assert(ids.includes(fixed), '榜单缺少固定观察项目');
   if (projectPin) assert(ids.includes(projectPin), '项目榜缺少固定观察项目');
   let previous = Infinity;

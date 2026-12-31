@@ -220,25 +220,35 @@ function focusPanel(row) {
   ${makePlot(m,true)}
   <div class="bottom-line"><span>最大回撤 <b>${fmt(m.mdd)}%</b></span>${hasOpeningData(row)?`<button class="link" data-review="${row.id}">风格点评</button>`:'<span>无开仓数据，不评价</span>'}<button class="link" data-open="${row.id}">查看详情 →</button></div>`;
 }
+const barsPerGroup=10;
+const groupStart=rank=>Math.floor((rank-1)/barsPerGroup)*barsPerGroup;
 function overview() {
   const total=rows.reduce((s,r)=>s+r.aum,0);
   const part=rows.slice(0,3).reduce((s,r)=>s+r.aum,0);
-  const bars=rows.map(r=>`<button class="bar" data-select="${r.id}" title="${esc([r.name,types[r.type],strategy(r.id)].filter(Boolean).join(' '))} · ${fmt(r.aum)} USDT" aria-pressed="${state.selected===r.id}">
-    <span class="column" style="height:${r.aum/(rows[0].aum||1)*100}%"><b>${fmt(r.aum/10000,1)}</b></span>
+  const groups={};
+  for (let i=0;i<rows.length;i+=barsPerGroup) groups[i]=`${i+1}–${Math.min(i+barsPerGroup,rows.length)} 名`;
+  const bars=rows.map(r=>`<button class="bar" data-select="${r.id}" aria-label="第 ${r.rank} 名，${esc(r.name)}，${fmt(r.aum)} USDT" title="${esc([r.name,types[r.type],strategy(r.id)].filter(Boolean).join(' '))} · ${fmt(r.aum)} USDT">
+    <span class="column" style="height:${r.aum/(rows[groupStart(r.rank)].aum||1)*100}%"><b>${fmt(r.aum/10000,1)}</b></span>
     <span class="bar-name">${esc(r.name)}</span><span class="bar-num">#${r.rank}</span>${badge(r.id)}
   </button>`).join('');
   return `<section class="panel overview"><div class="summary">
-    <div class="eyebrow"><i></i>币安项目榜${snap.futures.minOrders30d?' · 近 30 天有交易':''}</div>
+    <div class="eyebrow"><i></i>币安项目榜 · ${rows.length} 个项目${snap.futures.minOrders30d?' · 近 30 天有交易':''}</div>
     <div class="headline"><div><h1>项目总资产合计（AUM）</h1><div class="big">${fmt(total/10000)}<small>万 USDT</small></div></div>
     <div class="share">前三占比 <strong>${total?fmt(part/total*100,1)+'%':'—'}</strong></div></div>
     <div class="bars">${bars}</div>
-    <div class="bottom-line"><span><i class="key"></i>项目总资产（万 USDT）</span><span>点击柱形查看收益曲线</span></div>
+    <div class="bottom-line"><span><i class="key"></i>万 USDT · 柱高按组缩放</span>
+      ${rows.length>barsPerGroup?segment('range',groups,0):'<span>点击柱形查看收益曲线</span>'}</div>
   </div><aside id="focus"></aside></section>`;
 }
 function selectRow(id) {
   const row=rows.find(r=>r.id===id) || rows[0];
   state.selected=row.id;
-  document.querySelectorAll('[data-select]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.select===row.id));
+  const start=groupStart(row.rank);
+  document.querySelectorAll('[data-select]').forEach((el,i)=>{
+    el.hidden=i<start || i>=start+barsPerGroup;
+    el.setAttribute('aria-pressed',el.dataset.select===row.id);
+  });
+  document.querySelectorAll('[data-key="range"]').forEach(el=>el.setAttribute('aria-pressed',Number(el.dataset.value)===start));
   $('#focus').innerHTML=focusPanel(row);
   interactive(row.metrics.series);
   updateUrl();
@@ -379,7 +389,7 @@ function marketsPage() {
   </tr>`).join('');
   return `<section class="panel ranking markets">
     <div class="section-head"><div><h2>跨平台合约带单总榜</h2>
-      <p>各平台 AUM 前 10 名 · 近 90 天业绩</p></div>
+      <p>币安 ${data.binance?.rows.length??0} 位 · OKX ${data.okx?.rows.length??0} 位 · 近 90 天业绩</p></div>
       <button class="outline" id="market-csv" ${visible.length?'':'disabled'}>导出 CSV</button></div>
     <div class="market-filters">${segment('venue',choices,venue)}<div class="market-times">采集时间（北京）${times.join('')}</div></div>
     <div class="scroll"><table><thead><tr><th>总排名</th><th>带单员 / 平台</th><th>${aumLabel} ↓</th><th>本人带单余额</th><th>跟单人数</th><th>90 天收益率</th><th>90 天盈亏</th><th>最大回撤</th><th>胜率</th></tr></thead>
@@ -400,13 +410,13 @@ function downloadMarkets() {
 function about() {
   return `<section class="panel about">
     <div class="eyebrow"><i></i>数据与更新</div><h1>数据口径</h1>
-    <h3>跨平台总榜</h3><p>币安和 OKX 各选 10 位合约带单员，按项目总资产（AUM）合并排序。筛选平台后保留总名次。币安每位带单员取项目总资产最高的合格项目，沿用日榜的交易笔数要求和排除名单，总榜不设固定席位。OKX 取永续合约 AUM。不同平台同名不会自动合并。</p>
+    <h3>跨平台总榜</h3><p>选取币安 20 位、OKX 10 位合约带单员，按项目总资产（AUM）合并排序。筛选平台后保留总名次。币安每位带单员取项目总资产最高的合格项目，沿用日榜的交易笔数要求和排除名单，总榜不设固定席位。OKX 取永续合约 AUM。不同平台同名不会自动合并。</p>
     <p>币安与 OKX 的金额均以 USDT 计。业绩使用各平台 90 天窗口，胜率和回撤的定义可能不同。OKX 余额取交易员带单资产。未公开或未取得的余额不按零处理。单个平台采集失败时，保留上一次成功记录并注明时间。</p>
     <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'每小时第 17 分钟计划采集，GitHub 调度可能延迟或跳过。任一榜单或周期不完整时沿用上一次成功数据。'}</p>
     <h3>规模和名次</h3><p>自 2026 年 12 月 30 日起，项目榜固定纳入「btc猥琐发育别浪」的公域项目，排除「爽翻翻」及其关联合约项目。此前快照保留当日规模前十。</p>
-    <p>自 12 月 31 日起，剔除「爽翻天」私域，保留其公域参选。项目榜另固定纳入「Alpha猎手2026」公域。其余名额按规模选取，补满 10 个项目后按实际规模排序。</p>
+    <p>自 12 月 31 日起，项目榜从 10 个扩至 20 个项目。剔除「爽翻天」私域，保留其公域参选。另固定纳入「Alpha猎手2026」公域。固定观察项目计入 20 个名额，其余按规模补齐，所有项目按实际规模排序。</p>
     <p>自 2026 年 12 月 31 日起，币安只纳入近 30 天至少有 1 笔交易的合约项目，以币安 30 天业绩中的交易总笔数为准。固定观察项目也适用。零交易项目暂不入榜，按规模顺延补位，恢复交易后可重新参选。切换业绩周期不会改变筛选条件。此前快照保留原名单。</p>
-    <p>项目榜按币安披露的项目总资产（AUM）从高到低排序，单位为 USDT。保留满员项目，关闭智能筛选。前三占比为前三个项目的 AUM 之和除以榜内十个项目的 AUM 合计。</p>
+    <p>项目榜按币安披露的项目总资产（AUM）从高到低排序，单位为 USDT。保留满员项目，关闭智能筛选。前三占比为前三个项目的 AUM 之和除以当期全部上榜项目的 AUM 合计。柱高按每组最大值缩放，跨组比较请看柱顶金额。切换分组不影响合计和占比。</p>
     <p>本人带单余额取自币安项目详情的带单保证金余额（marginBalance），仅指该合约项目，单位为 USDT。它是采集时点的余额，切换业绩周期不会改变。未采集或币安未披露时显示“—”。规模榜和项目详情的更新时间可能略有差异。</p>
     <p>币安日榜、风格点评和月度归档均按合约项目 ID 排名和追踪历史。同一带单员的公域、私域和信号项目分别列出。</p>
     <h3>补保证金备注</h3><p>从快照采集时刻往前滚动计算所选天数，7 天即 168 小时。仅统计币安公开转账记录中转入该带单账户的追加资金（LEAD_DEPOSIT，USDT）。排除初始投入、手续费充值和跟单者资金，转出不抵扣。金额为累计转入，无法据此判断是否因亏损追加或分配给某个仓位。</p>
@@ -477,8 +487,10 @@ async function render() {
   rows=board(snap);
   if (!rows.some(r=>r.id===state.selected)) state.selected=defaultSelection();
   $('#content').innerHTML=controls(monthly)+(current==='style'?stylePage():overview()+table())+`<div class="stamp">采集于 ${china(snap.capturedAt)}（北京时间） · <a href="#about">数据口径</a></div>`;
-  if (current==='style') updateUrl();
-  else selectRow(state.selected);
+  if (current==='style') {
+    revealTrader();
+    updateUrl();
+  } else selectRow(state.selected);
 }
 const redraw=()=>render().catch(showError);
 function navigate() {
@@ -516,6 +528,10 @@ document.addEventListener('click',e=>{
   if (!el) return;
   const d=el.dataset;
   if (el.id==='market-csv') return downloadMarkets();
+  if (d.key==='range') {
+    if (el.getAttribute('aria-pressed')!=='true') selectRow(rows[Number(d.value)].id);
+    return;
+  }
   if (d.key==='venue') {
     venue=d.value;
     $('#content').innerHTML=marketsPage();

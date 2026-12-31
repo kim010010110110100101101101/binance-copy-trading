@@ -254,11 +254,22 @@ function stylePage() {
   </div>
   <div class="ins-disclosure">风格点评固定使用币安近 90 天数据。独立评价与滚动数据分别显示日期。最多读取 500 条公开仓位记录，只统计已全部平仓的样本，重叠数可能低估实际持仓。</div>`;
 }
+function revealTrader() {
+  const roster=$('.ins-roster');
+  const selected=$('.ins-list [aria-pressed=true]');
+  if (selected.offsetHeight) {
+    const top=selected.getBoundingClientRect().top-roster.getBoundingClientRect().top;
+    if (top<0 || top+selected.offsetHeight>roster.clientHeight) {
+      roster.scrollTop+=top-(roster.clientHeight-selected.offsetHeight)/2;
+    }
+  }
+}
 function chooseTrader(id) {
   state.selected=id;
   $('.ins-detail').outerHTML=styleDetail(rows.find(r=>r.id===id));
   document.querySelectorAll('[data-trader]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.trader===id));
   $('#trader').value=id;
+  revealTrader();
   if ($('.ins-layout').getBoundingClientRect().top<0) $('.ins-layout').scrollIntoView({block:'start'});
   updateUrl();
 }

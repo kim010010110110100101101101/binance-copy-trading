@@ -3,7 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { periods, chinaDay, metrics, projectBoard, validate, idOk, pinnedId, projectPinnedId, activeCandidates } from './core.mjs';
 import { collectSupplements, orderStats } from './style-source.mjs';
-import { binanceRanks, refreshOkx } from './platforms.mjs';
+import { binanceLimit, binanceRanks, refreshOkx } from './platforms.mjs';
 
 const root = 'https://www.binance.com/bapi/futures/v1/';
 const leaderboard = 'friendly/future/copy-trade/home-page/query-list';
@@ -29,10 +29,10 @@ async function request(endpoint, body) {
 
 async function query(days,nickname='',pageNumber=1) {
   const {list} = await request(leaderboard,{
-    pageNumber,pageSize:20,timeRange:days+'D',dataType:'AUM',order:'DESC',
+    pageNumber,pageSize:30,timeRange:days+'D',dataType:'AUM',order:'DESC',
     portfolioType:'ALL',useAiRecommended:false,favoriteOnly:false,hideFull:false,nickname,userAsset:0
   });
-  assert(Array.isArray(list) && (nickname || pageNumber>1 || list.length >= 10), '榜单不完整');
+  assert(Array.isArray(list) && (nickname || pageNumber>1 || list.length >= binanceLimit), '榜单不完整');
   return list;
 }
 

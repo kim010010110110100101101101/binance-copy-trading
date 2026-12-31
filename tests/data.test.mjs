@@ -14,18 +14,18 @@ test('北京时间跨月及同日更新，按当月最后一份有效快照归�
 });
 
 test('只生成项目榜，同名及同一带单员的不同项目均独立排名',()=>{
-  const rows = Array.from({length:11},(_,i)=>({leadPortfolioId:String(10000000000+i),nickname:'相同',aum:20-i}));
+  const rows = Array.from({length:21},(_,i)=>({leadPortfolioId:String(10000000000+i),nickname:'相同',aum:30-i}));
   const ids = rows.map(p=>p.leadPortfolioId);
   const links = new Map(ids.map((id,i)=>[id,i<2?ids.slice(0,2):[id]]));
-  assert.deepEqual(projectBoard(rows.slice(0,10),links),{projects:ids.slice(0,10)});
-  assert.throws(()=>projectBoard(rows.slice(0,9),links));
+  assert.deepEqual(projectBoard(rows,links),{projects:ids.slice(0,20)});
+  assert.throws(()=>projectBoard(rows.slice(0,19),links));
   assert.throws(()=>projectBoard(rows.toReversed(),links));
 });
 
 test('固定项目即使在规模榜外也入选，排除项目及关联项目不占名额',()=>{
   const pinned={leadPortfolioId:pinnedId,aum:1};
   const excluded='5261429206216458753';
-  const rows=Array.from({length:13},(_,i)=>({leadPortfolioId:String(10000000000+i),aum:20-i}));
+  const rows=Array.from({length:23},(_,i)=>({leadPortfolioId:String(10000000000+i),aum:30-i}));
   rows[1].leadPortfolioId=excluded;
   const ids=rows.map(r=>r.leadPortfolioId);
   const links=new Map([...ids,pinnedId].map(id=>[id,[id]]));
@@ -34,17 +34,17 @@ test('固定项目即使在规模榜外也入选，排除项目及关联项目�
   }
   const fixed=new Map([[pinnedId,pinned]]);
   const board=projectBoard(rows,links,fixed);
-  assert.deepEqual(board.projects,[ids[0],...ids.slice(3,11),pinnedId]);
-  assert.throws(()=>projectBoard(rows.slice(0,10),links,fixed),/不足 10 个项目/);
+  assert.deepEqual(board.projects,[ids[0],...ids.slice(3,21),pinnedId]);
+  assert.throws(()=>projectBoard(rows.slice(0,20),links,fixed),/不足 20 个项目/);
   // 已在币安榜内时只计一次，名次随规模变化。
-  pinned.aum=16.5;
+  pinned.aum=26.5;
   const ranked=projectBoard(rows.toSpliced(4,0,pinned),links,fixed);
   assert.deepEqual(ranked.projects,board.projects.filter(id=>id!==pinnedId).toSpliced(2,0,pinnedId));
 });
 
 test('仅排除爽翻天私域，两个固定项目均按规模排序且不重复占位',()=>{
   const priv='5305676723349594113', pub='5170016259600335617';
-  const ids=[priv,pub,...Array.from({length:10},(_,i)=>String(10000000000+i))];
+  const ids=[priv,pub,...Array.from({length:20},(_,i)=>String(10000000000+i))];
   const rows=ids.map((leadPortfolioId,i)=>({leadPortfolioId,aum:100-i}));
   const links=new Map([...ids,pinnedId,projectPinnedId].map(id=>[id,[id]]));
   for (const id of [priv,pub]) links.set(id,[priv,pub]);
@@ -52,34 +52,49 @@ test('仅排除爽翻天私域，两个固定项目均按规模排序且不重�
   const hunter={leadPortfolioId:projectPinnedId,aum:2};
   const fixed=new Map([[pinnedId,pinned],[projectPinnedId,hunter]]);
   const board=projectBoard(rows,links,fixed);
-  assert.deepEqual(board.projects,[...ids.slice(1,9),projectPinnedId,pinnedId]);
+  assert.deepEqual(board.projects,[...ids.slice(1,19),projectPinnedId,pinnedId]);
   // 若新项目自然上榜，应按实际规模排序且只占一个项目席位。
   hunter.aum=98.5;
   const ranked=projectBoard(rows.toSpliced(2,0,hunter),links,fixed);
-  assert.deepEqual(ranked.projects,[pub,projectPinnedId,...ids.slice(2,9),pinnedId]);
+  assert.deepEqual(ranked.projects,[pub,projectPinnedId,...ids.slice(2,19),pinnedId]);
 });
 
 test('按 30 天笔数筛选，零收益有交易仍入选，关联项目可补位，翻页重复只计一次',async()=>{
-  const rows=Array.from({length:13},(_,i)=>({
+  const rows=Array.from({length:23},(_,i)=>({
     leadPortfolioId:String(10000000000+i),aum:100-i,roi:0,winRate:0
   }));
   const ids=rows.map(r=>r.leadPortfolioId);
   const links=new Map(ids.map(id=>[id,[id]]));
   for (const id of ids.slice(0,3)) links.set(id,ids.slice(0,3));
-  const pages=[rows.slice(0,10),rows.slice(9)];
+  const pages=[rows.slice(0,20),rows.slice(19)];
   const inactive=new Set([ids[0],ids[5]]);
   const collect=()=>activeCandidates(n=>pages[n-1]||[],id=>links.get(id),
     id=>({won:0,total:inactive.has(id)?0:1}));
   const found=await collect();
   assert.equal(found.pages,2);
   const board=projectBoard(found.list,links);
-  assert.deepEqual(board.projects,[...ids.slice(1,5),...ids.slice(6,12)]);
+  assert.deepEqual(board.projects,[...ids.slice(1,5),...ids.slice(6,22)]);
   assert.deepEqual(found.marketIds,[ids[1],ids[3],ids[4],...ids.slice(6)]);
   inactive.clear();
-  assert.equal((await collect()).pages,2); // 还需为总榜补齐十位不同的带单员
+  assert.equal((await collect()).pages,2); // 还需为总榜补齐 20 位不同的带单员
   assert.equal(projectBoard((await collect()).list,links).projects[0],ids[0]);
-  await assert.rejects(activeCandidates(()=>pages[0],id=>links.get(id),()=>({total:0})),/不足 10 个/);
+  await assert.rejects(activeCandidates(()=>pages[0],id=>links.get(id),()=>({total:0})),/不足 20 个/);
   await assert.rejects(activeCandidates(()=>pages[0],id=>links.get(id),()=>null),/交易笔数/);
+});
+
+test('币安项目榜扩至 20 席，旧快照保留 10 席，新榜缺项和重复均报错',()=>{
+  for (const day of ['2026-12-29','2026-12-30']) {
+    assert.equal(validate(read('days/'+day)).futures.boards.aum.projects.length,10);
+  }
+  const data=validate(read('days/'+index.latest));
+  const ids=data.futures.boards.aum.projects;
+  assert.equal(ids.length,20);
+  ids[19]=ids[18];
+  assert.throws(()=>validate(data),/项目榜重复/);
+  for (const length of [19,10]) {
+    ids.length=length;
+    assert.throws(()=>validate(data),/项目榜不完整/);
+  }
 });
 
 test('项目榜和跨平台总榜的币安项目都需有近 30 天交易，缺失和零笔均不能通过校验',()=>{
