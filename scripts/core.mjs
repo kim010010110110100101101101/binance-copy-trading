@@ -14,44 +14,56 @@ const excludedProjectId = '5305676723349594113';
 const excludedIds = new Set(['5261429206216458753','5341886042656252161']);
 export const isExcluded = (id,family) => id===excludedProjectId || family.some(key=>excludedIds.has(key));
 
-export function topTen(list, scale, links, pinned, projectPin) {
-  const seen = new Set();
-  const traders = [];
-  const projects = [];
-  const amounts = new Map();
-  // 固定项目先占一个名额，选满后再按实际规模排位。
-  const candidates = pinned ? [pinned,...list.filter(row=>row.leadPortfolioId!==pinned.leadPortfolioId)] : list;
+// 仅跨平台总榜需要凑齐十位不同的带单员，项目榜允许同一人多个项目入选。
+export async function activeCandidates(readPage, familyFor, ordersFor, includeMarket=false) {
+  const list = [], marketIds = [], seen = new Set(), families = new Set();
+  for (let page=1; ; page++) {
+    const rows = await readPage(page);
+    const before = seen.size;
+    for (const row of rows) {
+      const id = row.leadPortfolioId;
+      assert(idOk(id), '项目 ID 无效');
+      if (seen.has(id)) continue; // 翻页时名次变动可能导致同一项目重复出现。
+      seen.add(id);
+      const family = await familyFor(id);
+      if (isExcluded(id,family)) continue;
+      const total = (await ordersFor(id))?.total;
+      assert(Number.isSafeInteger(total) && total>=0, id+' 缺少有效的 30 天交易笔数');
+      if (!total) continue;
+      list.push(row);
+      if (includeMarket && !family.some(key=>families.has(key))) {
+        marketIds.push(id);
+        family.forEach(key=>families.add(key));
+      }
+      if (list.length>=10 && (!includeMarket || marketIds.length===10)) return {list,pages:page,marketIds};
+    }
+    assert(seen.size>before, '近 30 天有交易的候选不足 10 个');
+  }
+}
+
+export function projectBoard(list, scale, links, fixed = new Map()) {
+  // 两个固定项目适用相同规则。自然入榜时也只计一次。
+  const selected = new Map();
+  for (const [id,row] of fixed) {
+    const family = links.get(id);
+    assert(idOk(id) && row.leadPortfolioId===id && family?.includes(id) && !isExcluded(id,family), '固定项目无效');
+    assert(Number.isFinite(row[scale]) && row[scale]>=0, '固定项目规模缺失');
+    selected.set(id,row[scale]);
+  }
   let previous = Infinity;
-  for (const row of candidates) {
+  for (const row of list) {
     const id = row.leadPortfolioId;
-    assert(idOk(id) && !amounts.has(id), '项目 ID 无效或重复');
+    assert(idOk(id), '项目 ID 无效');
     assert(Number.isFinite(row[scale]) && row[scale] >= 0 && row[scale] <= previous, '规模缺失或排序异常');
-    if (row!==pinned) previous = row[scale];
-    amounts.set(id,row[scale]);
+    previous = row[scale];
     const family = links.get(id);
     assert(family?.includes(id), '缺少项目关联');
-    if (isExcluded(id,family)) {
-      assert(row!==pinned, '固定观察项目与排除名单冲突');
-      continue;
-    }
-    projects.push(id);
-    if (!family.some(key => seen.has(key))) traders.push(id);
-    family.forEach(key => seen.add(key));
-    if (traders.length === 10) break;
+    if (selected.has(id) || isExcluded(id,family)) continue;
+    selected.set(id,row[scale]);
+    if (selected.size===10) break;
   }
-  assert.equal(traders.length,10,'去重后不足 10 人');
-  // 项目榜单独补入指定项目，不改变带单员榜的入选规则。
-  const selected = projects.slice(0,10);
-  if (projectPin) {
-    const id = projectPin.leadPortfolioId;
-    const family = links.get(id);
-    assert(idOk(id) && family?.includes(id) && !isExcluded(id,family), '项目榜固定项目无效');
-    assert(Number.isFinite(projectPin[scale]) && projectPin[scale]>=0, '固定项目规模缺失');
-    if (!selected.includes(id)) selected[9]=id;
-    amounts.set(id,projectPin[scale]);
-  }
-  const byScale = (a,b)=>amounts.get(b)-amounts.get(a);
-  return {traders:traders.sort(byScale),projects:selected.sort(byScale)};
+  assert.equal(selected.size,10,'不足 10 个项目');
+  return {projects:[...selected.keys()].sort((a,b)=>selected.get(b)-selected.get(a))};
 }
 
 export function metrics(row, days) {
@@ -72,41 +84,51 @@ export function metrics(row, days) {
 export function validate(snapshot) {
   assert.equal(snapshot.date,chinaDay(snapshot.capturedAt));
   assert.deepEqual(Object.keys(snapshot).sort(),['capturedAt','date','futures'],'仅接受合约快照');
-  const {boards,profiles,pinnedId:fixed,projectPinnedId:projectPin} = snapshot.futures;
+  const {boards,profiles,pinnedId:fixed,projectPinnedId:projectPin,minOrders30d} = snapshot.futures;
+  // 旧快照没有采集 30 天笔数，按当时的名单归档。
+  if (minOrders30d!==undefined) {
+    assert.equal(minOrders30d,1);
+    for (const p of Object.values(profiles)) {
+      const total = p.windows[30]?.orders?.total;
+      assert(Number.isSafeInteger(total) && total>=minOrders30d, '近 30 天无交易或笔数缺失');
+    }
+  }
   if (snapshot.futures.platforms) {
     for (const key of venues) {
       const data=snapshot.futures.platforms[key];
       if (!data && key!=='binance') continue;
       assert(Number.isFinite(Date.parse(data.capturedAt)),key+' 采集时间无效');
       checkRanks(key,data.rows);
+      if (key==='binance' && minOrders30d) {
+        const seen = new Set();
+        for (const r of data.rows) {
+          const p=profiles[r.id];
+          assert(p, '总榜缺少币安项目交易数据');
+          assert(!p.links.some(id=>seen.has(id)), '跨平台总榜重复带单员');
+          p.links.forEach(id=>seen.add(id));
+        }
+      }
     }
   }
   for (const scale of Object.keys(scales)) {
-    for (const kind of ['traders','projects']) {
-      const ids = boards[scale][kind];
-      assert.equal(ids.length,10);
-      assert.equal(new Set(ids).size,10);
-      if (fixed) assert(ids.includes(fixed), '榜单缺少固定观察项目');
-      if (projectPin && kind==='projects') assert(ids.includes(projectPin), '项目榜缺少固定观察项目');
-      const seen = new Set();
-      let previous = Infinity;
-      for (const id of ids) {
-        const p = profiles[id];
-        assert(idOk(id) && p.name?.trim() && p.links.includes(id) && p.links.every(idOk));
-        if (fixed) assert(!p.links.some(key=>excludedIds.has(key)), '榜单含已排除的带单员');
-        if (projectPin) assert(id!==excludedProjectId, '榜单含已排除的私域项目');
-        assert(Number.isFinite(p[scale]) && p[scale] >= 0 && p[scale] <= previous);
-        previous = p[scale];
-        if (kind === 'traders') {
-          assert(!p.links.some(k=>seen.has(k)), '重复带单员');
-          p.links.forEach(k=>seen.add(k));
-        }
-        assert(Number.isSafeInteger(p.count) && p.count >= 0);
-        assert(p.marginBalance==null || Number.isFinite(p.marginBalance), '带单保证金余额无效');
-        for (const days of periods) {
-          const m = p.windows[days];
-          assert(m && ['roi','pnl','mdd'].every(k=>Number.isFinite(m[k])) && Array.isArray(m.series), '业绩周期不全');
-        }
+    const ids = boards[scale].projects;
+    assert.equal(ids.length,10);
+    assert.equal(new Set(ids).size,10);
+    if (fixed) assert(ids.includes(fixed), '榜单缺少固定观察项目');
+    if (projectPin) assert(ids.includes(projectPin), '项目榜缺少固定观察项目');
+    let previous = Infinity;
+    for (const id of ids) {
+      const p = profiles[id];
+      assert(idOk(id) && p.name?.trim() && p.links.includes(id) && p.links.every(idOk));
+      if (fixed || minOrders30d) assert(!p.links.some(key=>excludedIds.has(key)), '榜单含已排除的带单员');
+      if (projectPin || minOrders30d) assert(id!==excludedProjectId, '榜单含已排除的私域项目');
+      assert(Number.isFinite(p[scale]) && p[scale] >= 0 && p[scale] <= previous);
+      previous = p[scale];
+      assert(Number.isSafeInteger(p.count) && p.count >= 0);
+      assert(p.marginBalance==null || Number.isFinite(p.marginBalance), '带单保证金余额无效');
+      for (const days of periods) {
+        const m = p.windows[days];
+        assert(m && ['roi','pnl','mdd'].every(k=>Number.isFinite(m[k])) && Array.isArray(m.series), '业绩周期不全');
       }
     }
   }

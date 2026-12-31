@@ -1,12 +1,12 @@
 import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import { periods, scales, chinaDay, metrics, topTen, validate, idOk, pinnedId, projectPinnedId, isExcluded } from './core.mjs';
-import { collectSupplements } from './style-source.mjs';
+import { periods, scales, chinaDay, metrics, projectBoard, validate, idOk, pinnedId, projectPinnedId, activeCandidates } from './core.mjs';
+import { collectSupplements, orderStats } from './style-source.mjs';
 import { binanceRanks, refreshOkx } from './platforms.mjs';
 
-const root = 'https://www.binance.com/bapi/futures/v1/friendly/future/';
-const leaderboard = 'copy-trade/home-page/query-list';
+const root = 'https://www.binance.com/bapi/futures/v1/';
+const leaderboard = 'friendly/future/copy-trade/home-page/query-list';
 
 async function request(endpoint, body) {
   for (let n=0; n<3; n++) {
@@ -27,18 +27,18 @@ async function request(endpoint, body) {
   }
 }
 
-async function query(dataType,days,nickname='') {
+async function query(dataType,days,nickname='',pageNumber=1) {
   const {list} = await request(leaderboard,{
-    pageNumber:1,pageSize:20,timeRange:days+'D',dataType,order:'DESC',
+    pageNumber,pageSize:20,timeRange:days+'D',dataType,order:'DESC',
     portfolioType:'ALL',useAiRecommended:false,favoriteOnly:false,hideFull:false,nickname,userAsset:0
   });
-  assert(Array.isArray(list) && (nickname || list.length >= 10), '榜单不完整');
+  assert(Array.isArray(list) && (nickname || pageNumber>1 || list.length >= 10), '榜单不完整');
   return list;
 }
 
 async function queryPinned(id) {
   // 名单外的项目需要单独查询。用当前昵称搜索，每个周期均校验项目 ID。
-  const detail = await request('copy-trade/lead-portfolio/detail?portfolioId='+id);
+  const detail = await request('friendly/future/copy-trade/lead-portfolio/detail?portfolioId='+id);
   assert(detail.leadPortfolioId===id && detail.nickname?.trim(), '固定观察项目详情不可用 '+id);
   const windows = {};
   let pinned;
@@ -57,15 +57,27 @@ async function collectFutures() {
   const profiles = {};
   const boards = {};
   let marketIds;
+  // 榜单接口不含交易笔数。固定席位和两种规模共用本次抓取的同一份 30D 数据。
+  const orders = new Map();
+  async function ordersFor(id) {
+    if (!orders.has(id)) {
+      const data = await request('public/future/copy-trade/lead-portfolio/performance?portfolioId='+id+'&timeRange=30D');
+      const stats = orderStats(data,30);
+      assert(stats, id+' 缺少有效的 30 天交易笔数');
+      orders.set(id,stats);
+      if (stats.total===0) console.log('近 30 天无交易，跳过项目',id);
+    }
+    return orders.get(id);
+  }
   const fixed = new Map();
-  for (const id of [pinnedId,projectPinnedId]) fixed.set(id,await queryPinned(id));
-  const pinned = fixed.get(pinnedId);
-  const projectPin = fixed.get(projectPinnedId);
+  for (const id of [pinnedId,projectPinnedId]) {
+    if ((await ordersFor(id)).total>0) fixed.set(id,await queryPinned(id));
+  }
   async function familyFor(id) {
     assert(idOk(id));
     if (!links.has(id)) {
       // 币安合约详情使用共用关联接口，仅保留合约项目 ID。
-      const related = await request('spot-copy-trade/common/spot-futures-last-lead?portfolioId='+id);
+      const related = await request('friendly/future/spot-copy-trade/common/spot-futures-last-lead?portfolioId='+id);
       const family = Object.entries(related)
         .filter(([key,v])=>key.startsWith('futures') && key.endsWith('LPId') && v)
         .map(([,v])=>v).sort();
@@ -74,21 +86,13 @@ async function collectFutures() {
     }
     return links.get(id);
   }
-  await familyFor(projectPinnedId);
-  await familyFor(pinnedId);
+  for (const id of fixed.keys()) await familyFor(id);
   for (const [scale,dataType] of Object.entries(scales)) {
-    const list = await query(dataType,30);
-    // 只查询到第十位入选的不同带单员。关联来自币安详情页的项目切换列表。
-    const leaders = new Set();
-    for (const {leadPortfolioId:id} of list) {
-      const family = await familyFor(id);
-      if (!isExcluded(id,family)) leaders.add(family[0]);
-      if (leaders.size === 10) break;
-    }
-    const board = boards[scale] = topTen(list,scale,links,pinned,projectPin);
-    // 跨平台榜保留排除规则，按跟单资金选满十人，不预留固定观察席位。
-    if (scale==='copyAum') marketIds=topTen(list,scale,links).traders;
-    const needed = [...new Set([...board.traders,...board.projects,...marketIds])].filter(id=>!profiles[id]);
+    const candidates = await activeCandidates(page=>query(dataType,30,'',page),familyFor,ordersFor,scale==='copyAum');
+    const {list,pages} = candidates;
+    const board = boards[scale] = projectBoard(list,scale,links,fixed);
+    if (scale==='copyAum') marketIds=candidates.marketIds;
+    const needed = [...new Set([...board.projects,...candidates.marketIds])].filter(id=>!profiles[id]);
     for (const id of needed) {
       const row = fixed.get(id) ?? list.find(item=>item.leadPortfolioId===id);
       profiles[id] = {
@@ -96,11 +100,13 @@ async function collectFutures() {
         count:row.currentCopyCount, capacity:row.finalEffectiveMaxCopyCount || row.maxCopyCount,
         copyAum:row.copyAum, aum:row.aum, windows:fixed.get(id)?.windows ?? {30:metrics(row,30)}
       };
+      profiles[id].windows[30].orders = orders.get(id);
     }
     const remaining = needed.filter(id=>!fixed.has(id));
     if (remaining.length) {
       for (const days of periods.slice(1)) {
-        const rows = await query(dataType,days);
+        const rows = [];
+        for (let page=1;page<=pages;page++) rows.push(...await query(dataType,days,'',page));
         for (const id of remaining) {
           const row = rows.find(item=>item.leadPortfolioId===id);
           assert(row, id+' 缺少 '+days+' 天数据');
@@ -108,10 +114,12 @@ async function collectFutures() {
         }
       }
     }
-    console.log('futures',scale,board.traders.map(id=>profiles[id].name).join(' | '));
+    console.log('币安项目榜',scale,board.projects.map(id=>profiles[id].name).join(' | '));
   }
   const details = new Map([...fixed].map(([id,row])=>[id,row.detail]));
-  const futures = {profiles,boards,pinnedId,projectPinnedId};
+  const futures = {profiles,boards,minOrders30d:1};
+  if (fixed.has(pinnedId)) futures.pinnedId=pinnedId;
+  if (fixed.has(projectPinnedId)) futures.projectPinnedId=projectPinnedId;
   const capturedAt = await collectSupplements(profiles,details);
   return {futures,capturedAt,marketIds};
 }

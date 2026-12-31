@@ -1,6 +1,6 @@
 {
   "date": "2026-12-31",
-  "capturedAt": "2026-12-31T01:55:30.321Z",
+  "capturedAt": "2026-12-31T03:51:35.629Z",
   "futures": {
     "copyAum": [
       {
@@ -8,89 +8,89 @@
         "id": "4794150057005208320",
         "name": "Btc星辰",
         "type": "PRIVATE",
-        "amount": 8074189.86219303,
-        "followers": 697,
-        "marginBalance": 345214.59913522
+        "amount": 8048598.43657101,
+        "followers": 696,
+        "marginBalance": 343754.98879768
       },
       {
         "rank": 2,
         "id": "5170016259600335617",
         "name": "爽翻天",
         "type": "PUBLIC",
-        "amount": 3849699.43076997,
-        "followers": 938,
+        "amount": 3735662.77004574,
+        "followers": 921,
         "marginBalance": 15564.44513037
       },
       {
         "rank": 3,
-        "id": "5140488422016171264",
-        "name": "富一次就足够",
-        "type": "SIGNAL",
-        "amount": 2897764.20922591,
-        "followers": 274,
-        "marginBalance": 83993.35192407
+        "id": "4751838302089254401",
+        "name": "Btc星辰",
+        "type": "PUBLIC",
+        "amount": 3064615.28950669,
+        "followers": 500,
+        "marginBalance": 340379.70863509
       },
       {
         "rank": 4,
-        "id": "4456447855719904768",
-        "name": "羊汤资本-阿汤哥",
-        "type": "PUBLIC",
-        "amount": 2893609.11717714,
-        "followers": 179,
-        "marginBalance": 34307.90931382
+        "id": "5140488422016171264",
+        "name": "富一次就足够",
+        "type": "SIGNAL",
+        "amount": 2923626.8013589,
+        "followers": 276,
+        "marginBalance": 83768.22566227
       },
       {
         "rank": 5,
         "id": "5075281354358777856",
         "name": "熬鹰资本",
         "type": "PUBLIC",
-        "amount": 2742314.30603,
+        "amount": 2643380.69771899,
         "followers": 1000,
-        "marginBalance": 978591.33572135
+        "marginBalance": 935503.7993133
       },
       {
         "rank": 6,
         "id": "5008273081378616064",
         "name": "1000万u之路目前盈利十七万多u",
         "type": "PUBLIC",
-        "amount": 1530138.38077194,
-        "followers": 998,
+        "amount": 1528984.32610226,
+        "followers": 1000,
         "marginBalance": 64947.79040022
       },
       {
         "rank": 7,
-        "id": "5193788577179792640",
-        "name": "一年赚10倍",
-        "type": "PUBLIC",
-        "amount": 1448339.44313349,
-        "followers": 727,
-        "marginBalance": 50500
-      },
-      {
-        "rank": 8,
         "id": "5237550357789132545",
         "name": "500u起家-",
         "type": "PUBLIC",
-        "amount": 1423653.13988811,
+        "amount": 1448337.76316014,
         "followers": 800,
         "marginBalance": 13384.26776789
       },
       {
-        "rank": 9,
-        "id": "4532994172262753536",
-        "name": "Sky株式会社",
+        "rank": 8,
+        "id": "5193788577179792640",
+        "name": "一年赚10倍",
         "type": "PUBLIC",
-        "amount": 1329258.43490762,
-        "followers": 518,
-        "marginBalance": 508189.47374065
+        "amount": 1403104.92683594,
+        "followers": 728,
+        "marginBalance": 50500
+      },
+      {
+        "rank": 9,
+        "id": "5152672783936404993",
+        "name": "Alpha猎手2026",
+        "type": "PUBLIC",
+        "amount": 758842.81995614,
+        "followers": 999,
+        "marginBalance": 2724.04865468
       },
       {
         "rank": 10,
         "id": "5367096725678759425",
         "name": "btc猥琐发育别浪",
         "type": "PUBLIC",
-        "amount": 73816.05281272,
-        "followers": 80,
+        "amount": 72360.42305749,
+        "followers": 78,
         "marginBalance": 12970.61369931
       }
     ],
@@ -100,17 +100,17 @@
         "id": "4794150057005208320",
         "name": "Btc星辰",
         "type": "PRIVATE",
-        "amount": 8419404.46132825,
-        "followers": 697,
-        "marginBalance": 345214.59913522
+        "amount": 8392353.42536869,
+        "followers": 696,
+        "marginBalance": 343754.98879768
       },
       {
         "rank": 2,
         "id": "5170016259600335617",
         "name": "爽翻天",
         "type": "PUBLIC",
-        "amount": 3865263.87590034,
-        "followers": 938,
+        "amount": 3751227.21517611,
+        "followers": 921,
         "marginBalance": 15564.44513037
       },
       {
@@ -118,71 +118,71 @@
         "id": "5075281354358777856",
         "name": "熬鹰资本",
         "type": "PUBLIC",
-        "amount": 3720905.64175135,
+        "amount": 3578884.49703229,
         "followers": 1000,
-        "marginBalance": 978591.33572135
+        "marginBalance": 935503.7993133
       },
       {
         "rank": 4,
-        "id": "5140488422016171264",
-        "name": "富一次就足够",
-        "type": "SIGNAL",
-        "amount": 2981757.56114998,
-        "followers": 274,
-        "marginBalance": 83993.35192407
+        "id": "4751838302089254401",
+        "name": "Btc星辰",
+        "type": "PUBLIC",
+        "amount": 3404994.99814178,
+        "followers": 500,
+        "marginBalance": 340379.70863509
       },
       {
         "rank": 5,
-        "id": "4456447855719904768",
-        "name": "羊汤资本-阿汤哥",
-        "type": "PUBLIC",
-        "amount": 2927917.02649096,
-        "followers": 179,
-        "marginBalance": 34307.90931382
+        "id": "5140488422016171264",
+        "name": "富一次就足够",
+        "type": "SIGNAL",
+        "amount": 3007395.02702117,
+        "followers": 276,
+        "marginBalance": 83768.22566227
       },
       {
         "rank": 6,
         "id": "4532994172262753536",
         "name": "Sky株式会社",
         "type": "PUBLIC",
-        "amount": 1837447.90864827,
-        "followers": 518,
-        "marginBalance": 508189.47374065
+        "amount": 1844097.57824509,
+        "followers": 519,
+        "marginBalance": 509589.01768939
       },
       {
         "rank": 7,
         "id": "5008273081378616064",
         "name": "1000万u之路目前盈利十七万多u",
         "type": "PUBLIC",
-        "amount": 1595086.17117216,
-        "followers": 998,
+        "amount": 1593932.11650248,
+        "followers": 1000,
         "marginBalance": 64947.79040022
       },
       {
         "rank": 8,
-        "id": "5193788577179792640",
-        "name": "一年赚10倍",
-        "type": "PUBLIC",
-        "amount": 1498839.44313349,
-        "followers": 727,
-        "marginBalance": 50500
-      },
-      {
-        "rank": 9,
         "id": "5237550357789132545",
         "name": "500u起家-",
         "type": "PUBLIC",
-        "amount": 1437037.407656,
+        "amount": 1461722.03092803,
         "followers": 800,
         "marginBalance": 13384.26776789
+      },
+      {
+        "rank": 9,
+        "id": "5152672783936404993",
+        "name": "Alpha猎手2026",
+        "type": "PUBLIC",
+        "amount": 761566.86861082,
+        "followers": 999,
+        "marginBalance": 2724.04865468
       },
       {
         "rank": 10,
         "id": "5367096725678759425",
         "name": "btc猥琐发育别浪",
         "type": "PUBLIC",
-        "amount": 86786.66651203,
-        "followers": 80,
+        "amount": 85331.0367568,
+        "followers": 78,
         "marginBalance": 12970.61369931
       }
     ]
