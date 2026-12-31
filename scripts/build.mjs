@@ -17,8 +17,8 @@ for (const date of index.days) {
   // A compact index lets a historical profile load without fetching every ROI curve.
   const {profiles,boards} = snapshot.futures;
   const point = {date,futures:{boards,profiles:{}}};
-  for (const [id,{links,count,copyAum,aum}] of Object.entries(profiles)) {
-    point.futures.profiles[id] = {links,count,copyAum,aum};
+  for (const [id,{links,count,copyAum,aum,marginBalance}] of Object.entries(profiles)) {
+    point.futures.profiles[id] = {links,count,copyAum,aum,marginBalance};
   }
   (history[date.slice(0,7)] ??= []).push(point);
   if (!monthly.has(date)) continue;
@@ -27,7 +27,7 @@ for (const date of index.days) {
   for (const scale of Object.keys(scales)) {
     summary.futures[scale] = boards[scale].traders.map((id,i)=>{
       const p = profiles[id];
-      return {rank:i+1,id,name:p.name,type:p.type,amount:p[scale],followers:p.count};
+      return {rank:i+1,id,name:p.name,type:p.type,amount:p[scale],followers:p.count,marginBalance:p.marginBalance};
     });
   }
   await writeFile(dir+'months/'+date.slice(0,7)+'.json',json(summary));

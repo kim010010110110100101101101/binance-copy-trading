@@ -123,8 +123,10 @@ test('个人历史索引与原始榜单的数据和月份对齐',()=>{
     assert(days.every(day=>day.futures && !('spot' in day)));
     assert.deepEqual(entry.futures.boards,source.futures.boards);
     for (const [id,p] of Object.entries(entry.futures.profiles)) {
-      const {links,count,copyAum,aum}=source.futures.profiles[id];
-      assert.deepEqual(p,{links,count,copyAum,aum});
+      const {links,count,copyAum,aum,marginBalance}=source.futures.profiles[id];
+      const expected={links,count,copyAum,aum};
+      if (marginBalance!==undefined) expected.marginBalance=marginBalance;
+      assert.deepEqual(p,expected);
     }
   }
 });

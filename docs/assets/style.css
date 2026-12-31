@@ -100,7 +100,22 @@ th,td{padding:13px 12px;border-bottom:1px solid #ebf0f5}
 th:first-child,td:first-child{text-align:left;padding-left:29px}
 .leaders tr>:nth-child(2){text-align:left;width:18%}
 .leaders tr>:nth-child(3){width:16%}
-.leaders tr>:nth-child(4){text-align:center}
+.leaders tr>:nth-child(5){text-align:center}
+.own-balance{font-weight:600;color:#225b89}
+.balance-small{display:none}
+.market-filters,.market-times{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.market-filters{padding:0 29px 21px;justify-content:space-between}
+.market-times{font-size:12px;color:var(--muted)}
+.markets th:nth-child(2),.markets td:nth-child(2){text-align:left}
+.markets tr>:last-child{padding-right:29px}
+.markets tbody tr:hover{background:#f3f8ff}
+.markets .rank span{background:#f0f4f9;color:#486580}
+.market-name{display:block;max-width:200px;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.market-name:hover{color:var(--blue)}
+.venue-binance{color:#93620b}
+.venue-okx{color:#293d50}
+.venue-bitget{color:#007c87}
+.markets .own-balance .sub{font-weight:400}
 .leaders tbody tr{cursor:pointer}
 .leaders tbody tr:hover,dialog .active{background:#f3f8ff}
 .chevron{color:#88a0b7;font:20px/20px Arial;padding-right:25px}
@@ -189,8 +204,10 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
   .graph{margin-bottom:14px}
   .plot{min-height:135px}
   .section-head,.fine,.modal-foot{padding-inline:20px}
-  .leaders tr>:nth-child(2){position:sticky;left:0;z-index:1;box-shadow:4px 0 6px -6px #45608088}
-  .leaders td:nth-child(2){background:white}
+  .ranking tr>:nth-child(2){position:sticky;left:0;z-index:1;box-shadow:4px 0 6px -6px #45608088}
+  .ranking td:nth-child(2){background:white}
+  .market-filters{padding-inline:20px}
+  .market-name{max-width:145px}
   th:first-child,td:first-child{padding-left:16px}
   .month-head{flex-wrap:wrap}
 }
@@ -365,6 +382,15 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
 }
 @media(max-width:600px){
   nav{justify-content:space-between;gap:6px}
+  .ranking tr>:nth-child(4){display:none}
+  .ranking th:nth-child(3)::after{content:"本人带单余额";display:block;color:#225b89;font-size:10px}
+  .balance-small{display:block;margin-top:4px;font-size:10px;color:#225b89}
+  .market-filters{padding:0 15px 14px;gap:10px}
+  .market-times{font-size:11px;gap:4px 10px}
+  .venue{width:100%}
+  .venue button{flex:auto;padding:7px 2px;font-size:11px}
+  .markets table{font-size:13px}
+  .market-name{max-width:118px}
   .ins-detail,.ins-roster{padding:15px}
   .ins-title h2{font-size:20px}
   .ins-numbers{grid-template-columns:repeat(6,1fr);row-gap:12px;margin:15px 0;padding:12px 0}
@@ -394,4 +420,8 @@ dialog td:last-child,dialog th:last-child{padding-right:28px}
   .path-plot{height:100px}
   .ins-caption{flex-wrap:wrap;gap:5px}
   .review-link{margin-inline:15px}
+}
+@media(max-width:380px){
+  nav{font-size:12px;gap:3px}
+  .venue button{font-size:10px}
 }

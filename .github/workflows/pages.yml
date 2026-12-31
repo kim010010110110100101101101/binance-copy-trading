@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: 获取币安榜单
+      - name: 获取币安、OKX 和 Bitget 合约榜单
         if: github.event_name != 'push' || contains(github.event.head_commit.message, '[refresh-data]')
         run: npm run refresh
       - name: 重建归档、离线页并测试
@@ -36,7 +36,7 @@ jobs:
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m "data: $(TZ=Asia/Shanghai date +%F) 币安带单榜"
+            git commit -m "data: $(TZ=Asia/Shanghai date +%F) 合约带单榜"
             git push
           fi
       - uses: actions/configure-pages@v5

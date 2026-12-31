@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkRanks, venues } from './platforms.mjs';
 
 export const scales = {copyAum:'COPY_AUM', aum:'AUM'};
 export const periods = [30,7,90,180,365];
@@ -72,6 +73,14 @@ export function validate(snapshot) {
   assert.equal(snapshot.date,chinaDay(snapshot.capturedAt));
   assert.deepEqual(Object.keys(snapshot).sort(),['capturedAt','date','futures'],'仅接受合约快照');
   const {boards,profiles,pinnedId:fixed,projectPinnedId:projectPin} = snapshot.futures;
+  if (snapshot.futures.platforms) {
+    for (const key of venues) {
+      const data=snapshot.futures.platforms[key];
+      if (!data && key!=='binance') continue;
+      assert(Number.isFinite(Date.parse(data.capturedAt)),key+' 采集时间无效');
+      checkRanks(key,data.rows);
+    }
+  }
   for (const scale of Object.keys(scales)) {
     for (const kind of ['traders','projects']) {
       const ids = boards[scale][kind];
@@ -93,6 +102,7 @@ export function validate(snapshot) {
           p.links.forEach(k=>seen.add(k));
         }
         assert(Number.isSafeInteger(p.count) && p.count >= 0);
+        assert(p.marginBalance==null || Number.isFinite(p.marginBalance), '带单保证金余额无效');
         for (const days of periods) {
           const m = p.windows[days];
           assert(m && ['roi','pnl','mdd'].every(k=>Number.isFinite(m[k])) && Array.isArray(m.series), '业绩周期不全');

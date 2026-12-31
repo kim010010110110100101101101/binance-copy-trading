@@ -99,10 +99,27 @@ async function optional(path,body) {
   return {};
 }
 
-export async function collectSupplements(profiles) {
+export function leadBalance(detail,id) {
+  if (detail?.leadPortfolioId!==id || detail.initInvestAsset!=='USDT') return null;
+  const raw=detail.marginBalance;
+  if (typeof raw==='string' && /^-?\d+(\.\d+)?$/.test(raw) && Number.isFinite(Number(raw))) return Number(raw);
+  return Number.isFinite(raw) ? raw : null;
+}
+
+export async function collectSupplements(profiles,details=new Map()) {
   const deadline=Date.now()+240000;
   let stopped=false,misses=0;
   const tasks=[];
+  for (const [id,p] of Object.entries(profiles)) {
+    p.marginBalance=leadBalance(details.get(id),id);
+    if (p.marginBalance!=null) continue;
+    tasks.push(async()=>{
+      const result=await optional('friendly/future/copy-trade/lead-portfolio/detail?portfolioId='+id);
+      if (result.stop) stopped=true;
+      p.marginBalance=leadBalance(result.data,id);
+      if (p.marginBalance==null) misses++;
+    });
+  }
   for (const [id,p] of Object.entries(profiles)) {
     tasks.push(async()=>{
       const data={total:0,list:[]};

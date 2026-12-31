@@ -1,8 +1,9 @@
-import { mkdir, writeFile, rename } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { periods, scales, chinaDay, metrics, topTen, validate, idOk, pinnedId, projectPinnedId, isExcluded } from './core.mjs';
 import { collectSupplements } from './style-source.mjs';
+import { binanceRanks, otherRanks } from './platforms.mjs';
 
 const root = 'https://www.binance.com/bapi/futures/v1/friendly/future/';
 const leaderboard = 'copy-trade/home-page/query-list';
@@ -48,13 +49,14 @@ async function queryPinned(id) {
     if (days===30) pinned = row;
     windows[days] = metrics(row,days);
   }
-  return {...pinned,windows};
+  return {...pinned,windows,detail};
 }
 
 async function collectFutures() {
   const links = new Map();
   const profiles = {};
   const boards = {};
+  let marketIds;
   const fixed = new Map();
   for (const id of [pinnedId,projectPinnedId]) fixed.set(id,await queryPinned(id));
   const pinned = fixed.get(pinnedId);
@@ -73,17 +75,20 @@ async function collectFutures() {
     return links.get(id);
   }
   await familyFor(projectPinnedId);
+  await familyFor(pinnedId);
   for (const [scale,dataType] of Object.entries(scales)) {
     const list = await query(dataType,30);
     // 只查询到第十位入选的不同带单员。关联来自币安详情页的项目切换列表。
     const leaders = new Set();
-    for (const {leadPortfolioId:id} of [pinned,...list]) {
+    for (const {leadPortfolioId:id} of list) {
       const family = await familyFor(id);
       if (!isExcluded(id,family)) leaders.add(family[0]);
       if (leaders.size === 10) break;
     }
     const board = boards[scale] = topTen(list,scale,links,pinned,projectPin);
-    const needed = [...new Set([...board.traders,...board.projects])].filter(id=>!profiles[id]);
+    // 跨平台榜保留排除规则，按跟单资金选满十人，不预留固定观察席位。
+    if (scale==='copyAum') marketIds=topTen(list,scale,links).traders;
+    const needed = [...new Set([...board.traders,...board.projects,...marketIds])].filter(id=>!profiles[id]);
     for (const id of needed) {
       const row = fixed.get(id) ?? list.find(item=>item.leadPortfolioId===id);
       profiles[id] = {
@@ -105,15 +110,20 @@ async function collectFutures() {
     }
     console.log('futures',scale,board.traders.map(id=>profiles[id].name).join(' | '));
   }
-  return {profiles,boards,pinnedId,projectPinnedId};
+  const details = new Map([...fixed].map(([id,row])=>[id,row.detail]));
+  const futures = {profiles,boards,pinnedId,projectPinnedId};
+  const capturedAt = await collectSupplements(profiles,details);
+  return {futures,capturedAt,marketIds};
 }
 
-const futures = await collectFutures();
-const capturedAt = await collectSupplements(futures.profiles);
+await mkdir('docs/data/days',{recursive:true});
+const lastFile=(await readdir('docs/data/days')).filter(f=>/^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().at(-1);
+const previous=lastFile ? JSON.parse(await readFile('docs/data/days/'+lastFile,'utf8')).futures.platforms : undefined;
+const [{futures,capturedAt,marketIds},others] = await Promise.all([collectFutures(),otherRanks(previous)]);
+futures.platforms={binance:{capturedAt,rows:binanceRanks(marketIds,futures.profiles)},...others};
 const date = chinaDay(capturedAt);
 const snapshot = validate({date,futures,capturedAt});
 const path = 'docs/data/days/' + date + '.json';
-await mkdir('docs/data/days',{recursive:true});
 await writeFile(path+'.tmp', JSON.stringify(snapshot)+'\n');
 await rename(path+'.tmp',path);
 console.log('已保存',path);

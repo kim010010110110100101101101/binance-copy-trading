@@ -1,19 +1,34 @@
-# 币安合约带单观察
+# 合约带单观察
 
 [每日榜单](https://kim010010110110100101101101.github.io/binance-copy-trading/) · [月度归档](https://kim010010110110100101101101.github.io/binance-copy-trading/#monthly) · [数据口径](https://kim010010110110100101101101.github.io/binance-copy-trading/#about) · [更新记录](https://github.com/kim010010110110100101101101/binance-copy-trading/actions/workflows/pages.yml)
 
-每小时更新 10 位币安合约带单员的规模和业绩，每天保留最后一份完整快照，按北京时间自然月归档。2026 年 12 月 29 日开始采集，之前的历史名次不作推算。本站仅整理币安公开展示的数据，历史表现不代表未来收益。
+每小时更新币安观察名单和[跨平台总榜](https://kim010010110110100101101101.github.io/binance-copy-trading/#markets)，每天保留最后一份完整快照，按北京时间自然月归档。2026 年 12 月 29 日开始采集币安数据，12 月 31 日新增 OKX 和 Bitget。之前的历史名次不作推算。历史表现不代表未来收益。
 
 ![币安合约带单榜界面示例](docs/preview.png)
 
 ## 怎么看
 
-- **每日榜单**可切换快照日期和规模指标。点柱形或左右箭头切换收益曲线，点表格行打开个人详情。支持导出当前榜单 CSV。
+- **币安日榜**可切换快照日期和规模指标。点柱形或左右箭头切换收益曲线，点表格行打开个人详情。支持导出当前榜单 CSV。
+- **本人带单余额**直接读取币安项目详情中的带单保证金余额（`marginBalance`，USDT）。这是该项目在采集时的余额，独立于跟单者资金和周期内的追加转入。项目详情与榜单可能异步刷新。余额未取得或历史快照未采集时显示“—”。
 - **[补保证金备注](https://kim010010110110100101101101.github.io/binance-copy-trading/?kind=projects&scale=aum&period=7#daily)** 用紫色标签标出所选周期内有追加转入的项目和笔数。点击项目查看累计金额、最近转入时间和金额。日榜、月榜、离线版和 CSV 均按快照统计。
 - **[风格点评](https://kim010010110110100101101101.github.io/binance-copy-trading/#style)** 固定采用币安近 90 天窗口。名单显示风险风格和跟单判断，点击带单员查看开仓评价、加仓习惯、马丁风险及跟单条件。支持切换快照日期、两种规模榜和离线查看。
 - **月度归档**每月保留最后一个成功采集日的榜单。当月会继续更新。已结束月份若缺月末记录，以页面显示的实际日期为准。
 - **个人详情**从日榜和月榜进入时可比较五档业绩，从风格点评进入时只显示 90 天。日榜显示当月截至所选日期的每日记录，月榜显示历月记录。点历史日期可回到对应快照。
 - **[下载最新离线版](https://kim010010110110100101101101.github.io/binance-copy-trading/offline.html)** 可将单个 HTML 保存到本地后打开，包含最新一次快照和全部周期。历史记录请用在线版。
+
+## 跨平台总榜
+
+[跨平台总榜](https://kim010010110110100101101101.github.io/binance-copy-trading/#markets)汇总三个平台各 10 位合约带单员，按跟单资金规模由高到低排序。支持切换日期、按平台筛选和导出 CSV，筛选时保留总名次。点击昵称可查看相应平台的原页。同平台按交易员 ID 或项目关联去重，跨平台同名不合并。
+
+| 平台 | 规模口径 | 本人带单余额 |
+| --- | --- | --- |
+| [币安](https://www.binance.com/zh-CN/copy-trading) | 跟单者总资产 `copyAum`，沿用排除名单，跨平台榜不预留固定席位 | 项目带单保证金余额 |
+| [OKX](https://www.okx.com/zh-hans/copy-trading) | [永续合约带单员榜](https://www.okx.com/docs-v5/en/#order-book-trading-copy-trading-get-lead-trader-ranks)的 `aum` | 交易员带单资产 `asset` |
+| [Bitget](https://www.bitget.com/zh-CN/copy-trading/futures) | 全部合约交易专家的资产管理规模，取消网页默认的非负收益筛选 | 仅在平台公开账户权益时展示 |
+
+币安、OKX 以 USDT 计，Bitget 沿用平台美元报价。排序按 1 USDT 约合 1 美元比较。收益率和盈亏采用各平台近 90 天数据，各平台胜率、回撤等定义可能不同。未公开或未取得的指标显示“—”，真实零值照常显示。
+
+采集结果按平台保存在每日快照的 `futures.platforms`，保留来源和采集时间。若 OKX 或 Bitget 未能返回完整榜单，则沿用该平台最近成功记录并标注原时间。首次采集失败时显示暂无数据。跨平台榜随离线页一同保存。
 
 ## 补保证金的统计口径
 
@@ -84,7 +99,7 @@
 
 [币安合约](https://www.binance.com/zh-CN/copy-trading) · [采集脚本](scripts/refresh.mjs) · [GitHub Actions](.github/workflows/pages.yml)
 
-使用币安网页公开展示的榜单与项目关联接口，无需币安密钥，仅读取数据。接口或访问条件变化可能导致采集失败。
+使用各平台公开展示的合约榜单和项目详情，无需交易所密钥，仅读取数据。接口或访问条件变化可能导致采集失败。
 
 - **每小时第 17 分钟**计划采集一次，实际时间以页面所示的北京时间为准。[GitHub 定时任务](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)在高峰期可能延迟或跳过。手动运行 Actions 或推送带 `[refresh-data]` 的提交也能刷新。普通推送执行构建、测试和发布。
 - 合约榜的两种规模、两种排名及五档周期通过校验后才写入。相同自然日以最后一份完整快照为准。失败时保留上次发布结果，页面在最近快照超过 3 小时后提醒。
