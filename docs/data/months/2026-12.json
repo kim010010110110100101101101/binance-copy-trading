@@ -1,6 +1,6 @@
 {
   "date": "2026-12-31",
-  "capturedAt": "2026-12-30T23:57:09.645Z",
+  "capturedAt": "2026-12-31T00:00:30.542Z",
   "futures": {
     "copyAum": [
       {
@@ -41,7 +41,7 @@
         "name": "富一次就足够",
         "type": "SIGNAL",
         "amount": 2763803.79243047,
-        "followers": 276
+        "followers": 275
       },
       {
         "rank": 6,
@@ -49,7 +49,7 @@
         "name": "1000万u之路目前盈利十七万多u",
         "type": "PUBLIC",
         "amount": 1536664.75600941,
-        "followers": 1000
+        "followers": 998
       },
       {
         "rank": 7,
@@ -81,7 +81,7 @@
         "name": "btc猥琐发育别浪",
         "type": "PUBLIC",
         "amount": 75100.60968483,
-        "followers": 90
+        "followers": 89
       }
     ],
     "aum": [
@@ -123,7 +123,7 @@
         "name": "富一次就足够",
         "type": "SIGNAL",
         "amount": 2850258.17888307,
-        "followers": 276
+        "followers": 275
       },
       {
         "rank": 6,
@@ -139,7 +139,7 @@
         "name": "1000万u之路目前盈利十七万多u",
         "type": "PUBLIC",
         "amount": 1601525.7365867,
-        "followers": 1000
+        "followers": 998
       },
       {
         "rank": 8,
@@ -163,7 +163,7 @@
         "name": "btc猥琐发育别浪",
         "type": "PUBLIC",
         "amount": 87413.46121058,
-        "followers": 90
+        "followers": 89
       }
     ]
   }
