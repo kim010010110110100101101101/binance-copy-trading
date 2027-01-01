@@ -103,7 +103,10 @@
 
 使用各平台公开展示的合约榜单和项目详情，无需交易所密钥，仅读取数据。接口或访问条件变化可能导致采集失败。
 
-- GitHub Actions 每小时有两个独立的计划入口，分别为第 17 分钟的[主工作流](.github/workflows/pages.yml)和第 47 分钟的[补采检查](.github/workflows/snapshot-check.yml)。两者共用一个并发组，在运行前读取默认分支最新快照。距上次采集不足 50 分钟时跳过采集和发布。两个入口都依赖 [GitHub 的调度服务](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)，可能同时延迟或跳过。
+- GitHub Actions 在每小时第 17 分钟运行[主工作流](.github/workflows/pages.yml)，第 47 分钟运行[补采检查](.github/workflows/snapshot-check.yml)。这些[定时事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)有时会连续延迟或跳过。
+- 两个入口任一运行结束后，GitHub 为[后续 12 小时](.github/workflows/snapshot-coverage.yml)安排每小时一次的[延迟检查](.github/workflows/delayed-check.yml)。同一时间只有一批计时任务，执行中的一批不会被新请求打断。GitHub 最多保留一个排队批次，后来的请求可替换尚未启动的批次。每个检查点独立执行，某一轮采集失败不影响之后的检查。
+- 所有自动检查共用同一采集并发组，计时结束后再读默认分支的最新快照。距上次成功采集不足 50 分钟时跳过采集和发布。若 GitHub 长时间未安排下一批或平台故障，仍有可能出现空档。页面显示实际采集时间，超过 3 小时会提醒。
+- **迁移或复建仓库时**，需要在 GitHub Settings → Environments 中为 `snapshot-delay-1h` 至 `snapshot-delay-12h` 分别设置 60、120 至 720 分钟的 [Wait timer](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#wait-timer)。这 12 个环境仅用于等待，无需密钥，不更改 `github-pages` 环境。等待期间不占用运行器。未配置等待时间会导致检查同时启动。没有活动批次时可手动运行“后续 12 小时的榜单检查”。
 - [所有运行记录](https://github.com/kim010010110110100101101101/binance-copy-trading/actions)可区分未触发、主动跳过和运行失败。手动运行主工作流或推送带 `[refresh-data]` 的提交可立即请求刷新。手动运行补采检查仍遵循 50 分钟间隔。普通推送执行构建、测试和发布。
 - 在线页面在前台每 5 分钟检查一次快照时间，回到页面时也会检查。已有更新时沿用当前业绩周期和所选历史日期。打开项目详情时暂缓切换，离线版不发起检查。浏览器检查只读取已发布数据。
 - 项目榜的 AUM 排序及五档周期通过校验后才写入。相同自然日以最后一份完整快照为准。失败时保留上次发布结果，页面在最近快照超过 3 小时后提醒。

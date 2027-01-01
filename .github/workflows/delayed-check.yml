@@ -1,0 +1,24 @@
+name: 等待后检查快照
+on:
+  workflow_call:
+    inputs:
+      hour:
+        type: number
+        required: true
+jobs:
+  timer:
+    # Environment wait timer 在分配运行器之前计时，无需在运行器上 sleep。
+    permissions: {}
+    environment:
+      name: snapshot-delay-${{ inputs.hour }}h
+      deployment: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: echo "第 ${{ inputs.hour }} 小时，检查默认分支最新快照"
+  check:
+    needs: timer
+    uses: ./.github/workflows/pages.yml
+    with:
+      check_freshness: true
+      slot: hour-${{ inputs.hour }}

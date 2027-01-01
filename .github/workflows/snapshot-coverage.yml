@@ -1,0 +1,31 @@
+name: 后续 12 小时的榜单检查
+on:
+  workflow_run:
+    workflows: [每日带单榜与 GitHub Pages, 榜单快照补采检查]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# 每批只排 12 个检查点，执行中的计时不会被后来到达的定时事件打断。
+# GitHub 仅保留一批待启动任务。这个组必须与实际采集的 daily-pages 分开。
+concurrency:
+  group: snapshot-coverage
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  hourly:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.event != 'workflow_run'))
+    strategy:
+      fail-fast: false
+      matrix:
+        hour: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    uses: ./.github/workflows/delayed-check.yml
+    with:
+      hour: ${{ matrix.hour }}

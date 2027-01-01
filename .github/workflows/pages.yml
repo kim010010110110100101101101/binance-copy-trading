@@ -8,6 +8,9 @@ on:
       check_freshness:
         type: boolean
         required: true
+      slot:
+        type: string
+        default: direct
   schedule:
     # 另一个检查点由 snapshot-check.yml 单独调度。
     - cron: '17 * * * *'
@@ -69,5 +72,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+          # 同一批延迟检查会多次发布，必须分别上传和部署各自的构建产物。
+          name: github-pages-${{ inputs.slot || 'direct' }}-${{ github.run_attempt }}
       - id: deploy
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ inputs.slot || 'direct' }}-${{ github.run_attempt }}
