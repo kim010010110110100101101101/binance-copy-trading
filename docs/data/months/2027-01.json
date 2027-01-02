@@ -1,6 +1,6 @@
 {
   "date": "2027-01-02",
-  "capturedAt": "2027-01-02T09:58:20.315Z",
+  "capturedAt": "2027-01-02T10:54:57.652Z",
   "futures": {
     "aum": [
       {
@@ -8,9 +8,9 @@
         "id": "4794150057005208320",
         "name": "Btc星辰",
         "type": "PRIVATE",
-        "amount": 9618461.05155727,
-        "followers": 712,
-        "marginBalance": 389390.30147844,
+        "amount": 9624984.38037823,
+        "followers": 714,
+        "marginBalance": 389392.70447244,
         "copyTerms": {
           "fixedAmountMin": 1000,
           "fixedRatioMin": 1000,
@@ -22,9 +22,9 @@
         "id": "5075281354358777856",
         "name": "熬鹰资本",
         "type": "PUBLIC",
-        "amount": 7438294.51762925,
+        "amount": 7356138.59191982,
         "followers": 1000,
-        "marginBalance": 2097954.43516051,
+        "marginBalance": 2072139.43646051,
         "copyTerms": {
           "fixedAmountMin": 300,
           "fixedRatioMin": 300,
@@ -36,9 +36,9 @@
         "id": "4751838302089254401",
         "name": "Btc星辰",
         "type": "PUBLIC",
-        "amount": 3708310.7053467,
+        "amount": 3707990.09103809,
         "followers": 500,
-        "marginBalance": 376941.9981636,
+        "marginBalance": 376941.8105636,
         "copyTerms": {
           "fixedAmountMin": 200,
           "fixedRatioMin": 200,
@@ -50,9 +50,9 @@
         "id": "5170016259600335617",
         "name": "爽翻天",
         "type": "PUBLIC",
-        "amount": 3585813.53132239,
+        "amount": 3585636.18491099,
         "followers": 1000,
-        "marginBalance": 15560.87814485,
+        "marginBalance": 15559.87521083,
         "copyTerms": {
           "fixedAmountMin": 10,
           "fixedRatioMin": 10,
@@ -64,9 +64,9 @@
         "id": "5140488422016171264",
         "name": "富一次就足够",
         "type": "SIGNAL",
-        "amount": 2841157.85542738,
-        "followers": 292,
-        "marginBalance": 81922.38883689,
+        "amount": 2844796.76356291,
+        "followers": 290,
+        "marginBalance": 82185.42857564,
         "copyTerms": {
           "fixedAmountMin": 200,
           "fixedRatioMin": 200,
@@ -78,9 +78,9 @@
         "id": "4532994172262753536",
         "name": "Sky株式会社",
         "type": "PUBLIC",
-        "amount": 1866332.2783991,
+        "amount": 1870598.63372088,
         "followers": 535,
-        "marginBalance": 534087.83683517,
+        "marginBalance": 535104.53444079,
         "copyTerms": {
           "fixedAmountMin": 1000,
           "fixedRatioMin": 500,
@@ -92,8 +92,8 @@
         "id": "5193788577179792640",
         "name": "一年赚10倍",
         "type": "PUBLIC",
-        "amount": 1716387.33491474,
-        "followers": 732,
+        "amount": 1717445.18036148,
+        "followers": 733,
         "marginBalance": 50500,
         "copyTerms": {
           "fixedAmountMin": 1000,
@@ -103,26 +103,12 @@
       },
       {
         "rank": 8,
-        "id": "5008273081378616064",
-        "name": "1000万u之路目前盈利十七万多u",
-        "type": "PUBLIC",
-        "amount": 1636164.58369077,
-        "followers": 978,
-        "marginBalance": 55352.59795697,
-        "copyTerms": {
-          "fixedAmountMin": 1800,
-          "fixedRatioMin": 1800,
-          "profitSharingRate": 10
-        }
-      },
-      {
-        "rank": 9,
         "id": "5108371059752839168",
         "name": "鎏渊",
         "type": "PUBLIC",
-        "amount": 1608828.06289865,
+        "amount": 1642770.16742602,
         "followers": 600,
-        "marginBalance": 384194.55757036,
+        "marginBalance": 407851.74998836,
         "copyTerms": {
           "fixedAmountMin": 200,
           "fixedRatioMin": 200,
@@ -130,13 +116,27 @@
         }
       },
       {
+        "rank": 9,
+        "id": "5008273081378616064",
+        "name": "1000万u之路目前盈利十七万多u",
+        "type": "PUBLIC",
+        "amount": 1639276.70367068,
+        "followers": 978,
+        "marginBalance": 55463.64875775,
+        "copyTerms": {
+          "fixedAmountMin": 1800,
+          "fixedRatioMin": 1800,
+          "profitSharingRate": 10
+        }
+      },
+      {
         "rank": 10,
         "id": "5289608959515124481",
         "name": "鎏渊",
         "type": "PRIVATE",
-        "amount": 1527695.80284759,
+        "amount": 1516224.5876734,
         "followers": 400,
-        "marginBalance": 172877.77718534,
+        "marginBalance": 170402.20809454,
         "copyTerms": {
           "fixedAmountMin": 200,
           "fixedRatioMin": 200,
@@ -148,7 +148,7 @@
         "id": "5237550357789132545",
         "name": "500u起家-",
         "type": "PUBLIC",
-        "amount": 1441842.33888004,
+        "amount": 1442042.33888004,
         "followers": 800,
         "marginBalance": 13384.26776789,
         "copyTerms": {
@@ -176,9 +176,9 @@
         "id": "5187466338239440897",
         "name": "UsGguiY",
         "type": "PUBLIC",
-        "amount": 1261203.56843399,
+        "amount": 1266506.23661947,
         "followers": 131,
-        "marginBalance": 1184199.0923962,
+        "marginBalance": 1188280.90682306,
         "copyTerms": {
           "fixedAmountMin": 200,
           "fixedRatioMin": 200,
@@ -190,9 +190,9 @@
         "id": "5133452281665177088",
         "name": "踢倒丹炉Jason007",
         "type": "PUBLIC",
-        "amount": 1144189.54939985,
+        "amount": 1143867.48059985,
         "followers": 35,
-        "marginBalance": 920088.87462366,
+        "marginBalance": 919824.00582366,
         "copyTerms": {
           "fixedAmountMin": 200,
           "fixedRatioMin": 200,
@@ -204,9 +204,9 @@
         "id": "5346728171978018817",
         "name": "偶尔亏钱-经常偶尔",
         "type": "PUBLIC",
-        "amount": 1090993.15354214,
+        "amount": 1084888.24220599,
         "followers": 38,
-        "marginBalance": 1079589.19406777,
+        "marginBalance": 1073491.37693808,
         "copyTerms": {
           "fixedAmountMin": 200,
           "fixedRatioMin": 200,
@@ -218,9 +218,9 @@
         "id": "5271501457743196416",
         "name": "发烧好了呢",
         "type": "SIGNAL",
-        "amount": 1043415.59444698,
-        "followers": 600,
-        "marginBalance": 201806.63700003,
+        "amount": 1038628.70154481,
+        "followers": 599,
+        "marginBalance": 200990.37884205,
         "copyTerms": {
           "fixedAmountMin": 200,
           "fixedRatioMin": 200,
@@ -232,9 +232,9 @@
         "id": "5324565621480218113",
         "name": "超爽",
         "type": "PUBLIC",
-        "amount": 1016626.16175716,
-        "followers": 726,
-        "marginBalance": 1587.56665426,
+        "amount": 1017292.68575047,
+        "followers": 727,
+        "marginBalance": 1587.24065426,
         "copyTerms": {
           "fixedAmountMin": 10,
           "fixedRatioMin": 10,
@@ -246,7 +246,7 @@
         "id": "4788776444236355328",
         "name": "星辰社区-意钦",
         "type": "PUBLIC",
-        "amount": 945683.75516347,
+        "amount": 947632.70105592,
         "followers": 1000,
         "marginBalance": 20577.96897016,
         "copyTerms": {
@@ -260,7 +260,7 @@
         "id": "4908633203782592768",
         "name": "玄冥二老",
         "type": "PUBLIC",
-        "amount": 944960.20791947,
+        "amount": 945341.14000464,
         "followers": 800,
         "marginBalance": 8039.27115035,
         "copyTerms": {
@@ -274,9 +274,9 @@
         "id": "5152672783936404993",
         "name": "Alpha猎手2026",
         "type": "PUBLIC",
-        "amount": 745985.28089747,
+        "amount": 744955.37742122,
         "followers": 1000,
-        "marginBalance": 2731.36017392,
+        "marginBalance": 2726.92717392,
         "copyTerms": {
           "fixedAmountMin": 200,
           "fixedRatioMin": 200,
