@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import { periods, chinaDay, metrics, projectBoard, validate, idOk, pinnedId, projectPinnedId, activeCandidates } from './core.mjs';
+import { periods, chinaDay, metrics, projectBoard, validate, idOk, projectPinnedId, activeCandidates } from './core.mjs';
 import { collectSupplements, orderStats } from './style-source.mjs';
 import { binanceLimit, binanceRanks, refreshOkx } from './platforms.mjs';
 
@@ -68,8 +68,8 @@ async function collectFutures() {
     return orders.get(id);
   }
   const fixed = new Map();
-  for (const id of [pinnedId,projectPinnedId]) {
-    if ((await ordersFor(id)).total>0) fixed.set(id,await queryPinned(id));
+  if ((await ordersFor(projectPinnedId)).total>0) {
+    fixed.set(projectPinnedId,await queryPinned(projectPinnedId));
   }
   async function familyFor(id) {
     assert(idOk(id));
@@ -110,7 +110,6 @@ async function collectFutures() {
   console.log('币安项目总资产榜',boards.aum.projects.map(id=>profiles[id].name).join(' | '));
   const details = new Map([...fixed].map(([id,row])=>[id,row.detail]));
   const futures = {profiles,boards,minOrders30d:1};
-  if (fixed.has(pinnedId)) futures.pinnedId=pinnedId;
   if (fixed.has(projectPinnedId)) futures.projectPinnedId=projectPinnedId;
   const capturedAt = await collectSupplements(profiles,details);
   return {futures,capturedAt,marketIds};

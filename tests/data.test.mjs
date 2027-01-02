@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { archive, chinaDay, activeCandidates, projectBoard, validate, metrics, idOk, pinnedId, projectPinnedId } from '../scripts/core.mjs';
+import { archive, chinaDay, activeCandidates, projectBoard, validate, metrics, idOk, projectPinnedId } from '../scripts/core.mjs';
 const read = f=>JSON.parse(readFileSync('docs/data/'+f+'.json'));
 const index = read('index');
+const formerPinnedId='5367096725678759425';
 
 test('轻量日期索引记录最新采集时间，同日多次更新也可识别',()=>{
   assert.equal(index.capturedAt,read('days/'+index.latest).capturedAt);
@@ -28,6 +29,7 @@ test('只生成项目榜，同名及同一带单员的不同项目均独立排�
 });
 
 test('固定项目即使在规模榜外也入选，排除项目及关联项目不占名额',()=>{
+  const pinnedId=projectPinnedId;
   const pinned={leadPortfolioId:pinnedId,aum:1};
   const excluded='5261429206216458753';
   const rows=Array.from({length:23},(_,i)=>({leadPortfolioId:String(10000000000+i),aum:30-i}));
@@ -47,21 +49,37 @@ test('固定项目即使在规模榜外也入选，排除项目及关联项目�
   assert.deepEqual(ranked.projects,board.projects.filter(id=>id!==pinnedId).toSpliced(2,0,pinnedId));
 });
 
-test('仅排除爽翻天私域，两个固定项目均按规模排序且不重复占位',()=>{
+test('剔除 btc猥琐发育别浪及关联项目，两榜补位，只有 Alpha猎手2026 公域可固定',async()=>{
   const priv='5305676723349594113', pub='5170016259600335617';
-  const ids=[priv,pub,...Array.from({length:20},(_,i)=>String(10000000000+i))];
+  const related='10000000099';
+  const ids=[formerPinnedId,related,priv,pub,...Array.from({length:19},(_,i)=>String(10000000000+i))];
   const rows=ids.map((leadPortfolioId,i)=>({leadPortfolioId,aum:100-i}));
-  const links=new Map([...ids,pinnedId,projectPinnedId].map(id=>[id,[id]]));
+  const links=new Map([...ids,projectPinnedId].map(id=>[id,[id]]));
+  for (const id of [formerPinnedId,related]) links.set(id,[formerPinnedId,related]);
   for (const id of [priv,pub]) links.set(id,[priv,pub]);
-  const pinned={leadPortfolioId:pinnedId,aum:1};
+  const found=await activeCandidates(()=>rows,id=>links.get(id),()=>({total:1}));
+  assert.deepEqual(found.marketIds,ids.slice(3));
+  assert.deepEqual(projectBoard(found.list,links).projects,ids.slice(3));
   const hunter={leadPortfolioId:projectPinnedId,aum:2};
-  const fixed=new Map([[pinnedId,pinned],[projectPinnedId,hunter]]);
+  const fixed=new Map([[projectPinnedId,hunter]]);
   const board=projectBoard(rows,links,fixed);
-  assert.deepEqual(board.projects,[...ids.slice(1,19),projectPinnedId,pinnedId]);
-  // 若新项目自然上榜，应按实际规模排序且只占一个项目席位。
-  hunter.aum=98.5;
-  const ranked=projectBoard(rows.toSpliced(2,0,hunter),links,fixed);
-  assert.deepEqual(ranked.projects,[pub,projectPinnedId,...ids.slice(2,19),pinnedId]);
+  assert.deepEqual(board.projects,[...ids.slice(3,-1),projectPinnedId]);
+  for (const i of [0,3]) {
+    assert.throws(()=>projectBoard(rows,links,new Map([[ids[i],rows[i]]])),/固定项目无效/);
+  }
+});
+
+test('旧快照保留当日固定席位，新快照拒绝旧席位和总榜关联项目',()=>{
+  const old=validate(read('days/2027-01-01'));
+  assert.equal(old.futures.pinnedId,formerPinnedId);
+  assert.equal(old.futures.projectPinnedId,projectPinnedId);
+  const data=read('days/'+index.latest);
+  data.futures.pinnedId=formerPinnedId;
+  assert.throws(()=>validate(data),/旧固定观察席位/);
+  delete data.futures.pinnedId;
+  const marketId=data.futures.platforms.binance.rows[0].id;
+  data.futures.profiles[marketId].links.push(formerPinnedId);
+  assert.throws(()=>validate(data),/总榜含已排除/);
 });
 
 test('按 30 天笔数筛选，零收益有交易仍入选，关联项目可补位，翻页重复只计一次',async()=>{
@@ -119,7 +137,8 @@ test('项目榜和跨平台总榜的币安项目都需有近 30 天交易，缺�
 test('项目榜仅按项目总资产排名并执行观察名单规则',()=>{
   const data=read('days/'+index.latest);
   const {profiles,boards}=data.futures;
-  assert.equal(data.futures.pinnedId,profiles[pinnedId] && pinnedId);
+  assert.equal(projectPinnedId,'5152672783936404993');
+  assert.equal(data.futures.pinnedId,undefined);
   assert.equal(data.futures.projectPinnedId,profiles[projectPinnedId] && projectPinnedId);
   if (profiles[projectPinnedId]) assert.equal(profiles[projectPinnedId].type,'PUBLIC');
   assert(!profiles['5305676723349594113']);
@@ -128,7 +147,7 @@ test('项目榜仅按项目总资产排名并执行观察名单规则',()=>{
   assert.deepEqual(Object.keys(boards.aum),['projects']);
   const ids=boards.aum.projects;
   assert.equal(ids.includes(projectPinnedId),!!profiles[projectPinnedId]);
-  assert.equal(ids.includes(pinnedId),!!profiles[pinnedId]);
+  assert(!Object.values(profiles).some(p=>p.links.includes(formerPinnedId)));
   assert(!ids.some(id=>profiles[id].links.includes('5261429206216458753')));
   assert(ids.every((id,i)=>!i || profiles[ids[i-1]].aum>=profiles[id].aum));
   for (const p of Object.values(profiles)) assert(!('copyAum' in p));

@@ -5,13 +5,19 @@ export const periods = [30,7,90,180,365];
 export const chinaDay = time => new Date(new Date(time).getTime()+8*3600000).toISOString().slice(0,10);
 export const idOk = id => typeof id === 'string' && /^\d{10,25}$/.test(id);
 
-// 昵称可变或重名。固定观察 btc猥琐发育别浪，排除爽翻翻及其关联合约项目。
-export const pinnedId = '5367096725678759425';
-// 项目榜额外固定 Alpha猎手2026 公域。仅排除爽翻天私域，保留同一人的公域。
+// 昵称可变或重名。固定观察只保留 Alpha猎手2026 公域。
 export const projectPinnedId = '5152672783936404993';
-const excludedProjectId = '5305676723349594113';
-const excludedIds = new Set(['5261429206216458753','5341886042656252161']);
-export const isExcluded = (id,family) => id===excludedProjectId || family.some(key=>excludedIds.has(key));
+const excludedProjectId = '5305676723349594113'; // 爽翻天仅排除私域
+const excludedIds = new Set(['5261429206216458753','5341886042656252161']); // 爽翻翻
+const formerPinnedId = '5367096725678759425'; // btc猥琐发育别浪
+const singlePinFrom = '2027-01-02';
+
+// 采集时使用当前名单，校验历史快照时按当日规则处理。
+export function isExcluded(id,family,date) {
+  if ((!date || date>=singlePinFrom) && (id===formerPinnedId || family.includes(formerPinnedId))) return true;
+  if ((!date || date>='2026-12-31') && id===excludedProjectId) return true;
+  return (!date || date>='2026-12-30') && family.some(key=>excludedIds.has(key));
+}
 
 // 跨平台总榜按带单员去重，项目榜允许同一人多个项目入选。
 export async function activeCandidates(readPage, familyFor, ordersFor) {
@@ -41,11 +47,11 @@ export async function activeCandidates(readPage, familyFor, ordersFor) {
 }
 
 export function projectBoard(list, links, fixed = new Map()) {
-  // 两个固定项目适用相同规则。自然入榜时也只计一次。
+  // 固定项目自然入榜时也只计一次。
   const selected = new Map();
   for (const [id,row] of fixed) {
     const family = links.get(id);
-    assert(idOk(id) && row.leadPortfolioId===id && family?.includes(id) && !isExcluded(id,family), '固定项目无效');
+    assert(id===projectPinnedId && row.leadPortfolioId===id && family?.includes(id) && !isExcluded(id,family), '固定项目无效');
     assert(Number.isFinite(row.aum) && row.aum>=0, '固定项目规模缺失');
     selected.set(id,row.aum);
   }
@@ -84,6 +90,10 @@ export function validate(snapshot) {
   assert.equal(snapshot.date,chinaDay(snapshot.capturedAt));
   assert.deepEqual(Object.keys(snapshot).sort(),['capturedAt','date','futures'],'仅接受合约快照');
   const {boards,profiles,pinnedId:fixed,projectPinnedId:projectPin,minOrders30d} = snapshot.futures;
+  if (snapshot.date>=singlePinFrom) {
+    assert.equal(fixed,undefined,'旧固定观察席位已取消');
+    assert.equal(projectPin,profiles[projectPinnedId] ? projectPinnedId : undefined,'固定观察仅限 Alpha猎手2026 公域');
+  }
   // 旧快照没有采集 30 天笔数，按当时的名单归档。
   if (minOrders30d!==undefined) {
     assert.equal(minOrders30d,1);
@@ -103,6 +113,7 @@ export function validate(snapshot) {
         for (const r of data.rows) {
           const p=profiles[r.id];
           assert(p, '总榜缺少币安项目交易数据');
+          assert(!isExcluded(r.id,p.links,snapshot.date), '总榜含已排除的带单员或项目');
           assert.equal(r.aum,p.aum,'总榜与项目总资产不一致');
           assert(!p.links.some(id=>seen.has(id)), '跨平台总榜重复带单员');
           p.links.forEach(id=>seen.add(id));
@@ -121,8 +132,7 @@ export function validate(snapshot) {
   for (const id of ids) {
     const p = profiles[id];
     assert(idOk(id) && p.name?.trim() && p.links.includes(id) && p.links.every(idOk));
-    if (fixed || minOrders30d) assert(!p.links.some(key=>excludedIds.has(key)), '榜单含已排除的带单员');
-    if (projectPin || minOrders30d) assert(id!==excludedProjectId, '榜单含已排除的私域项目');
+    assert(!isExcluded(id,p.links,snapshot.date), '榜单含已排除的带单员或项目');
     assert(Number.isFinite(p.aum) && p.aum >= 0 && p.aum <= previous);
     previous = p.aum;
     assert(Number.isSafeInteger(p.count) && p.count >= 0);
