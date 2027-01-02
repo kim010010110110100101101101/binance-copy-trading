@@ -61,19 +61,19 @@ const china = ms => new Date(+new Date(ms)+28800000).toISOString().slice(0,16).r
 const today = () => china(Date.now()).slice(0,10);
 const external = (url,label)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
 const activePeriod = () => page()==='style'?90:state.period;
-const official = id => source+'/lead-details/'+id+'?timeRange='+activePeriod()+'D';
+const official = (id,days=activePeriod()) => source+'/lead-details/'+id+'?timeRange='+days+'D';
 const options = (obj,current) => Object.entries(obj).map(([key,label])=>`<option value="${esc(key)}" ${String(current)===key?'selected':''}>${esc(label)}</option>`).join('');
 const segment = (key,obj,selected)=>`<div class="segment ${key}">${Object.entries(obj).map(([val,text])=>`<button data-key="${key}" data-value="${val}" aria-pressed="${String(selected)===val}">${text}</button>`).join('')}</div>`;
-const page = () => ['#daily','#markets','#style','#monthly','#about'].includes(location.hash) ? location.hash.slice(1) : 'daily';
+const page = () => ['#daily','#full','#markets','#style','#monthly','#about'].includes(location.hash) ? location.hash.slice(1) : 'daily';
 const qs = new URLSearchParams(location.search);
 const opt = (key,values) => values.find(v=>String(v)===qs.get(key)) ?? values[0];
 const state = {
   fit:opt('fit',['balanced','steady','active']),
   period:opt('period',[30,...periods]),
-  date:qs.get('date'), month:qs.get('month'), selected:qs.get('id')
+  date:page()==='full'?null:qs.get('date'), month:qs.get('month'), selected:qs.get('id')
 };
 const cache = new Map();
-let index, snap, previous, rows, latest, serial=0;
+let index, snap, previous, rows, serial=0;
 async function get(path,version) {
   const suffix=version?'?v='+encodeURIComponent(version):'';
   const response = await fetch('data/'+path+'.json'+suffix,{cache:'no-cache'});
@@ -423,15 +423,119 @@ function downloadMarkets() {
   saveCsv(csv,snap.date+'_markets_'+venue+'_90D');
 }
 
+const fullSorts={aum:'总资产从高到低',roi:'收益率从高到低',mdd:'回撤从低到高',copierPnl:'跟单者盈亏从高到低'};
+let cachedFull;
+let fullDate=page()==='full'?qs.get('date'):null;
+let fullType=opt('type',['all',...Object.keys(types)]),fullSort=opt('sort',Object.keys(fullSorts));
+async function fullDay(date) {
+  if (!date) return {};
+  if (cachedFull?.date===date) return cachedFull;
+  const data=local?window.embeddedFull:await get('full/'+date);
+  if (data.date!==date || data.platform!=='binance' || data.period!==90 ||
+      !Array.isArray(data.projects) || data.projects.length!==data.fullCount)
+    throw Error('满员榜快照不匹配');
+  cachedFull=data;
+  return data;
+}
+function fullSummary(projects) {
+  const median=key=>{
+    const values=projects.map(p=>p[key]).sort((a,b)=>a-b);
+    const mid=Math.floor(values.length/2);
+    return !values.length?null:values.length%2?values[mid]:(values[mid-1]+values[mid])/2;
+  };
+  const known=projects.filter(p=>p.copierPnl!=null);
+  return {
+    traders:new Set(projects.map(p=>p.traderId)).size,
+    aum:projects.reduce((sum,p)=>sum+p.aum,0),
+    roi:median('roi'),mdd:median('mdd'),
+    profitable:known.filter(p=>p.copierPnl>0).length,known:known.length
+  };
+}
+function fullPage() {
+  if (!snap.date) return '<section class="panel about"><h2>暂无币安满员榜快照</h2><p>首次采集成功后显示，每天更新一次。</p></section>';
+  if (!local) {
+    const params=new URLSearchParams();
+    if (fullDate) params.set('date',fullDate);
+    if (fullType!=='all') params.set('type',fullType);
+    if (fullSort!=='aum') params.set('sort',fullSort);
+    history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+'#full');
+  }
+  const projects=type=>snap.projects.filter(p=>type==='all'||p.type===type);
+  const choices=Object.fromEntries(Object.entries({all:'全部',PUBLIC:'公域',PRIVATE:'私域',SIGNAL:'信号'})
+    .map(([key,title])=>[key,title+' '+projects(key).length]));
+  rows=projects(fullType).sort((a,b)=>{
+    const x=a[fullSort],y=b[fullSort];
+    if (x==null || y==null) return Number(x==null)-Number(y==null);
+    return fullSort==='mdd'?x-y:y-x;
+  });
+  const stats=fullSummary(rows);
+  const body=rows.map((r,i)=>`<tr data-open="${r.id}">
+    <td><div class="rank"><span>${i+1}</span></div></td>
+    <td><button class="name" data-open="${r.id}" title="查看 ${esc(r.name)} 的收益与回撤"><span class="nickname">${esc(r.name)}</span>${badge(r.id)}</button>
+      <div class="sub">${esc(types[r.type]||'其他')}<span>${fmt(r.count,0)} / ${fmt(r.capacity,0)} 人</span></div></td>
+    <td><b>${fmt(r.aum,0)}</b></td>
+    <td class="${tone(r.roi)}"><b>${percent(r.roi)}</b></td>
+    <td>${makePlot(r)}</td><td>${fmt(r.mdd)}%</td>
+    <td>${r.winRate==null?'—':fmt(r.winRate)+'%'}</td>
+    <td class="${tone(r.pnl)}">${signed(r.pnl,0)}</td>
+    <td class="${tone(r.copierPnl)}">${signed(r.copierPnl,0)}</td><td class="chevron">›</td>
+  </tr>`).join('');
+  return `<section class="panel ranking full-board">
+    <div class="section-head"><div><h2>币安满员带单员</h2>
+      <p>每日更新一次 · 北京时间 <span class="full-date">${snap.date} </span>${china(snap.capturedAt).slice(11)}</p>
+      <p>币安合约榜共 ${fmt(snap.marketTotal,0)} 个项目，隐藏满员后剩 ${fmt(snap.openTotal,0)} 个，满员 ${snap.fullCount} 个。</p></div>
+      <button class="outline" id="full-csv" ${rows.length?'':'disabled'}>导出 CSV</button></div>
+    <div class="market-filters">${segment('fullType',choices,fullType)}
+      <select id="full-sort" aria-label="满员项目排序">${options(fullSorts,fullSort)}</select></div>
+    <div class="full-stats">
+      <div>带单员 / 满员项目<b>${stats.traders} 位 · ${rows.length} 个</b></div>
+      <div>总资产（万 USDT）<b>${fmt(stats.aum/10000)}</b></div>
+      <div><span>90 天</span>收益率中位数<b class="${tone(stats.roi)}">${percent(stats.roi)}</b></div>
+      <div><span>90 天</span>最大回撤中位数<b>${stats.mdd==null?'—':fmt(stats.mdd)+'%'}</b></div>
+      <div><span>90 天</span>跟单者盈利项目<b>${stats.known?stats.profitable+' / '+stats.known:'—'}</b></div>
+    </div>
+    <div class="scroll"><table class="leaders">
+      <thead><tr><th>排序</th><th>带单员 / 跟单人数</th><th>${aumLabel}</th><th>90 天收益率</th><th>收益走势</th><th>最大回撤</th><th>胜率</th><th>带单盈亏</th><th>跟单者盈亏</th><th></th></tr></thead>
+      <tbody>${body||'<tr><td colspan="10" class="empty">该日期没有符合条件的满员项目。</td></tr>'}</tbody>
+    </table></div>
+    <div class="fine">点击项目查看收益曲线与回撤。带单员按关联项目去重，业绩按满员项目分别统计，金额单位 USDT。满员状态仅代表采集时点。<a href="#about">数据口径</a></div>
+  </section>`;
+}
+function showFullProfile(id) {
+  const r=rows.find(p=>p.id===id);
+  const risk=dailyRisk(r.series,r.start,snap.capturedAt);
+  const modal=$('#profile');
+  const chart=drawdownChart({...r,metrics:r});
+  modal.innerHTML=`<div class="section-head"><div><div class="eyebrow">币安合约 · ${esc(types[r.type]||'其他')} · 满员 ${fmt(r.count,0)} / ${fmt(r.capacity,0)}</div>
+    <h2 id="profile-name">${esc(r.name)}${badge(id)}</h2></div><button aria-label="关闭" id="close">×</button></div>
+    <div class="stats"><div>90 天收益率<b>${percent(r.roi)}</b></div><div>最大回撤<b>${fmt(r.mdd)}%</b></div>
+    <div>最差单日收益<b>${percent(risk.worst)}</b></div><div>单日跌幅 ≥ 10%<b>${risk.n?risk.drops+' / '+risk.n+' 天':'—'}</b></div>
+    <div>跟单者盈亏（USDT）<b>${signed(r.copierPnl)}</b></div></div>
+    <div class="ins-detail full-chart">${chart||makePlot(r,true)}</div>
+    <div class="fine">快照 ${snap.date} · ${r.start?'项目始于 '+china(r.start).slice(0,10)+' · ':''}单日收益仅比较有连续数据的完整 UTC 日。曲线回撤按样本点估算，最大回撤取币安公布值。</div>
+    <div class="modal-foot">${external(official(id,90),'币安项目详情')}</div>`;
+  modal.showModal();
+  if (!chart) interactive(r.series);
+  $('#close').onclick=()=>modal.close();
+}
+function downloadFull() {
+  const csv=[['快照日期','采集时间(北京)','平台','带单员','类型','跟单人数','跟单人数上限',aumLabel+'(USDT)','90天收益率(%)','最大回撤(%)','胜率(%)','带单盈亏(USDT)','跟单者盈亏(USDT)','项目原页']];
+  for (const r of rows) csv.push([snap.date,china(snap.capturedAt),'币安',r.name,types[r.type],r.count,r.capacity,r.aum,
+    r.roi,r.mdd,r.winRate,r.pnl,r.copierPnl,official(r.id,90)]);
+  saveCsv(csv,snap.date+'_binance_full_'+fullType+'_90D');
+}
+
 function about() {
   return `<section class="panel about">
     <div class="eyebrow"><i></i>数据与更新</div><h1>数据口径</h1>
+    <h3>币安满员榜</h3><p>按北京时间每天采集一次，覆盖币安公开列出的公域、私域和信号合约项目。当前跟单人数达到或超过有效上限才计入，上限必须为正数。独立于日榜的 20 个席位、固定观察、排除名单和交易笔数要求。满员状态可能随时变化。</p>
+    <p>带单员按币安的合约项目关联去重。项目数、总资产、收益率与最大回撤中位数均按筛选后的满员项目计算。跟单者盈利项目仅统计跟单者盈亏大于零的项目，分母只含披露该指标的项目。业绩使用近 90 天数据，新项目可能不足 90 天。采集失败时保留最近记录和原日期。</p>
     <h3>跨平台总榜</h3><p>选取币安 20 位、OKX 10 位合约带单员，按项目总资产（AUM）合并排序。筛选平台后保留总名次。币安每位带单员取项目总资产最高的合格项目，沿用日榜的交易笔数要求和排除名单，总榜不设固定席位。OKX 取永续合约 AUM。不同平台同名不会自动合并。</p>
     <p>币安与 OKX 的金额均以 USDT 计。业绩使用各平台 90 天窗口，胜率和回撤的定义可能不同。OKX 余额取交易员带单资产。未公开或未取得的余额不按零处理。单个平台采集失败时，保留上一次成功记录并注明时间。</p>
-    <h3>最近更新</h3><p>${china(latest.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'GitHub 每小时第 17、47 分钟计划检查榜单，另按批次预排后续 12 小时的检查。距上次采集不足 50 分钟时跳过，通常每小时更新一次。调度可能延迟，采集不完整时保留上次成功数据。'}</p>
+    <h3>最近更新</h3><p>${china(index.capturedAt)}（北京时间），自 ${index.days[0]} 起记录，共 ${index.days.length} 个采集日。${local?'当前为离线快照，仅含下载时的最新记录。':'GitHub 每小时第 17、47 分钟计划检查榜单，另按批次预排后续 12 小时的检查。距上次采集不足 50 分钟时跳过，通常每小时更新一次。调度可能延迟，采集不完整时保留上次成功数据。'}</p>
     <h3>规模和名次</h3><p>自 2027 年 1 月 2 日起，币安项目榜固定观察只保留「Alpha猎手2026」公域。该项目计入 20 个名额，其余按规模补齐，所有项目按实际规模排序。</p>
     <p>币安项目榜和跨平台总榜的币安部分均排除「btc猥琐发育别浪」「爽翻翻」及其关联合约项目。「爽翻天」仅排除私域，公域仍可参选。2026 年 12 月 31 日前的项目榜保留当日 10 个名额。</p>
-    <p>自 2026 年 12 月 31 日起，币安只纳入近 30 天至少有 1 笔交易的合约项目，以币安 30 天业绩中的交易总笔数为准。固定观察项目也适用。零交易项目暂不入榜，按规模顺延补位，恢复交易后可重新参选。切换业绩周期不会改变筛选条件。此前快照保留原名单。</p>
+    <p>自 2026 年 12 月 31 日起，币安项目榜和跨平台总榜的币安部分只纳入近 30 天至少有 1 笔交易的合约项目，以币安 30 天业绩中的交易总笔数为准。固定观察项目也适用。零交易项目暂不入榜，按规模顺延补位，恢复交易后可重新参选。切换业绩周期不会改变筛选条件。此前快照保留原名单。</p>
     <p>项目榜按币安披露的项目总资产（AUM）从高到低排序，单位为 USDT。保留满员项目，关闭智能筛选。前三占比为前三个项目的 AUM 之和除以当期全部上榜项目的 AUM 合计。柱高按每组最大值缩放，跨组比较请看柱顶金额。切换分组不影响合计和占比。</p>
     <p>本人带单余额取自币安项目详情的带单保证金余额（marginBalance），仅指该合约项目，单位为 USDT。它是采集时点的余额，切换业绩周期不会改变。未采集或币安未披露时显示“—”。规模榜和项目详情的更新时间可能略有差异。</p>
     <p>最低跟单金额取自币安项目详情，单位为 USDT。定额、定比两种跟单模式的门槛相同时合并显示，不同时分别列出。抽成比例为带单员从跟单盈利中获得的分润比例。两项均以当期快照为准，历史未采集或未披露时显示“—”。实际跟单条件以币安确认页为准。</p>
@@ -476,13 +580,22 @@ function showError(error) {
   $('#content').innerHTML='<section class="panel about">无法加载完整榜单。<button class="link" id="retry">重新加载</button></section>';
   $('#retry').onclick=()=>location.reload();
 }
-const isOverdue=()=>Date.now()-Date.parse(latest.capturedAt)>3*3600000;
+const isOverdue=()=>Date.now()-Date.parse(index.capturedAt)>3*3600000;
 function showFreshness() {
   const warning=$('#warning');
+  if (page()==='full') {
+    const latest=index.fullDays?.at(-1);
+    const missing=latest && latest<today();
+    $('#asof .dot')?.classList.toggle('amber',!!missing || snap.date!==latest);
+    warning.textContent=missing
+      ? (local?'离线满员榜截至 '+latest+'，可重新下载最新版本。':'今日满员榜尚未更新，最近一次成功采集为 '+latest+'。')
+      :'';
+    return;
+  }
   const overdue=isOverdue();
   $('#asof .dot')?.classList.toggle('amber',overdue || snap.date!==index.latest);
   warning.textContent=overdue
-    ? (local?'离线快照已超过 3 小时，可重新下载最新版本。':'最新快照已超过 3 小时。上次采集于 '+china(latest.capturedAt)+'（北京时间）。 ')
+    ? (local?'离线快照已超过 3 小时，可重新下载最新版本。':'最新快照已超过 3 小时。上次采集于 '+china(index.capturedAt)+'（北京时间）。 ')
     :'';
   if (overdue && !local) {
     const link=document.createElement('a');
@@ -503,18 +616,31 @@ async function checkNewSnapshot() {
   lastCheck=Date.now();
   try {
     const next=await get('index',Math.floor(lastCheck/60_000));
-    if (!(Date.parse(next.capturedAt)>Date.parse(latest.capturedAt))) return;
-    const data=await get('days/'+next.latest,next.capturedAt);
-    // 静态资源分批更新时保留当前页面，等索引和快照匹配再切换。
-    if (data.date!==next.latest || data.capturedAt!==next.capturedAt ||
-        !data.futures?.boards?.aum?.projects?.length || $('#profile').open) return;
+    const newFull=(next.fullDays?.at(-1)||'')>(index.fullDays?.at(-1)||'');
+    const newHourly=Date.parse(next.capturedAt)>Date.parse(index.capturedAt);
+    if (!newHourly && !newFull) return;
+    // 新快照可能晚于索引发布。先验证文件，失败时下轮仍能发现新日期。
+    if (page()==='full' && newFull && !fullDate) await fullDay(next.fullDays.at(-1));
+    if ($('#profile').open) return;
+    let data;
+    if (page()!=='full' && newHourly) {
+      data=await get('days/'+next.latest,next.capturedAt);
+      // 静态资源分批更新时保留当前页面，等索引和快照匹配再切换。
+      if (data.date!==next.latest || data.capturedAt!==next.capturedAt ||
+          !data.futures?.boards?.aum?.projects?.length || $('#profile').open) return;
+    }
+    if (!newHourly) {
+      index.fullDays=next.fullDays;
+      if (page()==='full') await render();
+      return;
+    }
     if (state.date===index.latest) state.date=next.latest;
     if (state.month===index.latest.slice(0,7)) state.month=next.latest.slice(0,7);
     index=next;
-    latest=data;
     cache.clear();
     histories.clear();
-    cache.set(data.date,data);
+    if (data) cache.set(data.date,data);
+    if (page()==='full' && !newFull) return;
     await render();
   } catch (error) {
     console.warn('暂时无法检查新快照',error);
@@ -529,19 +655,27 @@ async function render() {
     if (link.hash==='#'+current) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
-  const date=monthly?index.months[state.month]:current==='about'?index.latest:state.date;
-  const dates=monthly?Object.values(index.months):index.days;
-  const oldDate=dates[dates.indexOf(date)-1];
-  const [data,prior]=await Promise.all([day(date),day(oldDate)]);
+  const full=current==='full';
+  const dates=full?(index.fullDays||[]):index.days;
+  const latest=dates.at(-1);
+  if (full && (fullDate===latest || !dates.includes(fullDate))) fullDate=null;
+  const date=full?(fullDate||latest):monthly?index.months[state.month]:current==='about'?latest:state.date;
+  const priorDates=monthly?Object.values(index.months):index.days;
+  const oldDate=priorDates[priorDates.indexOf(date)-1];
+  const [data,prior]=await Promise.all([full?fullDay(date):day(date),full?null:day(oldDate)]);
   if (token!==serial) return;
   snap=data; previous=prior;
-  const historical=date!==index.latest;
-  const dateOptions=Object.fromEntries(index.days.slice().reverse().map(d=>[d,d]));
-  $('#asof').innerHTML=`<i class="dot"></i>
+  const historical=date!==latest;
+  const dateOptions=Object.fromEntries(dates.slice().reverse().map(d=>[d,d]));
+  $('#asof').innerHTML=!date?'':`<i class="dot"></i>
     <span>${local?'离线':historical?'复盘':'截至'}</span>
-    ${['daily','style','markets'].includes(current)&&!local?`<select id="date" aria-label="选择快照日期">${options(dateOptions,date)}</select>`:`<strong>${date}</strong>`}
+    ${['daily','full','style','markets'].includes(current)&&!local?`<select id="date" aria-label="选择快照日期">${options(dateOptions,date)}</select>`:`<strong>${date}</strong>`}
     ${historical?'<button class="link" id="latest">最新</button>':''}`;
   showFreshness();
+  if (full) {
+    $('#content').innerHTML=fullPage();
+    return;
+  }
   if (current==='about'||current==='markets') {
     $('#content').innerHTML=current==='markets'?marketsPage():about();
     return;
@@ -561,6 +695,15 @@ function navigate() {
   redraw();
 }
 document.addEventListener('change',e=>{
+  if (e.target.id==='full-sort') {
+    fullSort=e.target.value;
+    $('#content').innerHTML=fullPage();
+    return;
+  }
+  if (e.target.id==='date' && page()==='full') {
+    fullDate=e.target.value;
+    return redraw();
+  }
   if (e.target.id==='trader') return chooseTrader(e.target.value);
   if (e.target.id==='strategy') {
     const {id}=e.target.dataset;
@@ -589,6 +732,17 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button,[data-open]');
   if (!el) return;
   const d=el.dataset;
+  if (el.id==='full-csv') return downloadFull();
+  if (d.key==='fullType') {
+    fullType=d.value;
+    $('#content').innerHTML=fullPage();
+    return;
+  }
+  if (page()==='full' && d.open) return showFullProfile(d.open);
+  if (page()==='full' && el.id==='latest') {
+    fullDate=null;
+    return navigate();
+  }
   if (el.id==='market-csv') return downloadMarkets();
   if (d.key==='range') {
     if (el.getAttribute('aria-pressed')!=='true') selectRow(rows[Number(d.value)].id);
@@ -643,10 +797,9 @@ $('#profile').onclick=e=>{if(e.target===$('#profile') && !e.target.closest('.sec
 }};
 async function start() {
   if (local) $('#offline').remove();
-  [manualTags,index,reviews]=await Promise.all([readSharedTags(),local?{days:[local.date],latest:local.date,months:{[local.date.slice(0,7)]:local.date}}:get('index',Math.floor(Date.now()/60_000)),readReviews()]);
+  [manualTags,index,reviews]=await Promise.all([readSharedTags(),local?{days:[local.date],latest:local.date,capturedAt:local.capturedAt,fullDays:window.embeddedFull?[window.embeddedFull.date]:[],months:{[local.date.slice(0,7)]:local.date}}:get('index',Math.floor(Date.now()/60_000)),readReviews()]);
   if (!index.days.includes(state.date)) state.date=index.latest;
   if (!Object.hasOwn(index.months,state.month)) state.month=state.date.slice(0,7);
-  latest=await day(index.latest);
   window.addEventListener('hashchange',navigate);
   await render();
   if (!local) {

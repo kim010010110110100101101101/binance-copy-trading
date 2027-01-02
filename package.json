@@ -5,6 +5,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "refresh": "node scripts/refresh.mjs",
+    "refresh:full": "node scripts/full.mjs",
     "build": "node scripts/build.mjs",
     "pretest": "npm run build",
     "test": "node --test",

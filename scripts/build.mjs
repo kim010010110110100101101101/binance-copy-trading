@@ -1,5 +1,6 @@
 import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { archive, validate } from './core.mjs';
+import { fullDir, validateFull } from './full.mjs';
 import assert from 'node:assert/strict';
 
 const dir = 'docs/data/';
@@ -37,6 +38,14 @@ for (const date of index.days) {
 for (const [name,points] of Object.entries(history)) {
   await writeFile(dir+'history/'+name+'.json', JSON.stringify(points)+'\n');
 }
+// 满员榜有独立的采集日期。缺失日不从小时榜反推。
+await mkdir(fullDir,{recursive:true});
+index.fullDays=archive((await readdir(fullDir)).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5))).days;
+let latestFull=null;
+for (const date of index.fullDays) {
+  latestFull=validateFull(JSON.parse(await readFile(fullDir+'/'+date+'.json','utf8')));
+  assert.equal(latestFull.date,date);
+}
 await writeFile(dir+'index.json',json(index));
 // Embed the most recent snapshot only. Treat all upstream text as data, including closing tags.
 const html = await readFile('docs/index.html','utf8');
@@ -51,5 +60,6 @@ await writeFile('docs/offline.html',html
   .replace('<script src="assets/insights.js"></script>',()=>'<script>window.embeddedReviews='+
     JSON.stringify(reviews).replaceAll('<','\\u003c')+';\n'+insights+'</script>')
   .replace('<script src="assets/app.js"></script>',()=>'<script>window.embedded='+data.replaceAll('<','\\u003c')+
+    ';\nwindow.embeddedFull='+JSON.stringify(latestFull).replaceAll('<','\\u003c')+
     ';\nwindow.manualTags='+JSON.stringify(manual).replaceAll('<','\\u003c')+';\n'+app+'</script>'));
 console.log('最新快照',index.latest,'共',index.days.length,'天',monthly.size,'个月');
